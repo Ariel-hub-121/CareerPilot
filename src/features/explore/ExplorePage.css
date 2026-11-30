@@ -1,0 +1,238 @@
+.explore-intro {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.explore-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.explore-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border: 1px solid #cfdad7;
+  border-radius: 10px;
+  background: #fff;
+  color: #16211f;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.explore-button--primary {
+  border-color: #183e3b;
+  background: #183e3b;
+  color: #fff;
+}
+
+.explore-button--small {
+  padding: 7px 14px;
+  font-size: 0.875rem;
+}
+
+.explore-button:focus-visible,
+.explore-edit-link:focus-visible {
+  outline: 3px solid #6fa8a0;
+  outline-offset: 2px;
+}
+
+/* AI 分析載入畫面 */
+.explore-loading {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 48px 28px;
+  border: 1px solid #cfdad7;
+  border-radius: 14px;
+  background: #fff;
+  text-align: center;
+  color: #16211f;
+}
+
+.explore-loading__spinner {
+  color: #183e3b;
+  animation: explore-spin 1s linear infinite;
+}
+
+.explore-loading__title {
+  margin: 16px 0 8px;
+  font-size: 1.25rem;
+}
+
+.explore-loading__desc {
+  margin: 0;
+  color: #566664;
+  line-height: 1.6;
+}
+
+@keyframes explore-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 總覽與 AI 報告 */
+.explore-summary {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.explore-report {
+  padding: 28px;
+  border: 1px solid #cfdad7;
+  border-radius: 14px;
+  background: #fff;
+  color: #16211f;
+}
+
+.explore-report__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #e4eeec;
+  color: #183e3b;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.explore-report__headline {
+  margin: 14px 0 0;
+  font-size: 1.375rem;
+  line-height: 1.45;
+}
+
+.explore-report__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.explore-report__group {
+  margin-top: 20px;
+}
+
+.explore-report__group h3 {
+  margin: 0 0 10px;
+  font-size: 0.9375rem;
+  color: #566664;
+}
+
+.explore-report__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.explore-report__tag {
+  padding: 6px 12px;
+  border: 1px solid #cfdad7;
+  border-radius: 8px;
+  background: #f8fbfa;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.explore-report__tag--accent {
+  border-color: #183e3b;
+  background: #e4eeec;
+  color: #183e3b;
+  font-weight: 600;
+}
+
+.explore-report__bullets {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.7;
+}
+
+.explore-report__bullets li + li {
+  margin-top: 6px;
+}
+
+.explore-report__prefs {
+  display: grid;
+  gap: 6px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #f8fbfa;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+/* 原始作答檢視 */
+.explore-answers-review {
+  margin-top: 32px;
+}
+
+.explore-answers-review__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #cfdad7;
+}
+
+.explore-answers-review__header h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.explore-summary__item {
+  padding: 16px 0;
+  border-bottom: 1px solid #cfdad7;
+}
+
+.explore-summary__item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.explore-summary__item dt {
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.explore-edit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid #cfdad7;
+  border-radius: 6px;
+  background: #fff;
+  color: #183e3b;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.explore-edit-link:hover {
+  background: #e4eeec;
+}
+
+.explore-summary__item dd {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: #364543;
+}
+
+@media (max-width: 560px) {
+  .explore-report__grid {
+    grid-template-columns: 1fr;
+  }
+}

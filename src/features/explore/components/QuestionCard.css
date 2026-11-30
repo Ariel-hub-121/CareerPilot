@@ -1,0 +1,231 @@
+/* 只作用在 QuestionCard，不改動全站的 src/styles.css */
+.question-card {
+  --qc-accent: #183e3b;
+  --qc-accent-soft: #e4eeec;
+  --qc-ink: #16211f;
+  --qc-muted: #566664;
+  --qc-line: #cfdad7;
+
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 28px;
+  border: 1px solid var(--qc-line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--qc-ink);
+}
+
+.question-card__track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--qc-accent-soft);
+  overflow: hidden;
+}
+
+.question-card__bar {
+  height: 100%;
+  background: var(--qc-accent);
+  transition: width 0.25s ease;
+}
+
+.question-card__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 0;
+  font-size: 0.875rem;
+  color: var(--qc-muted);
+}
+
+.question-card__prompt {
+  margin: 20px 0 0;
+  font-size: 1.375rem;
+  line-height: 1.55;
+  font-weight: 650;
+}
+
+.question-card__hint {
+  margin: 10px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--qc-muted);
+}
+
+.question-card__suggestions {
+  margin-top: 16px;
+}
+
+.question-card__suggestions-label {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--qc-muted);
+  margin-bottom: 8px;
+}
+
+.question-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.question-card__chip {
+  padding: 6px 12px;
+  border: 1px solid var(--qc-line);
+  border-radius: 999px;
+  background: #f8fbfa;
+  color: var(--qc-accent);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.question-card__chip:hover {
+  border-color: var(--qc-accent);
+  background: var(--qc-accent-soft);
+}
+
+.question-card__options {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.question-card__option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--qc-line);
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.question-card__option:hover {
+  border-color: var(--qc-accent);
+}
+
+.question-card__option[aria-checked='true'] {
+  border-color: var(--qc-accent);
+  background: var(--qc-accent-soft);
+  font-weight: 600;
+}
+
+.question-card__check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--qc-line);
+  border-radius: 50%;
+  color: #fff;
+}
+
+.question-card__option[aria-checked='true'] .question-card__check {
+  border-color: var(--qc-accent);
+  background: var(--qc-accent);
+}
+
+.question-card__label {
+  display: block;
+  margin-top: 20px;
+  font-size: 0.9375rem;
+  color: var(--qc-muted);
+}
+
+.question-card__textarea {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--qc-line);
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.question-card__label + .question-card__textarea {
+  margin-top: 8px;
+}
+
+.question-card__count {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+  text-align: right;
+  color: var(--qc-muted);
+}
+
+.question-card__actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.question-card__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.question-card__button--primary {
+  background: var(--qc-accent);
+  color: #fff;
+}
+
+.question-card__button--ghost {
+  border-color: var(--qc-line);
+  background: #fff;
+  color: var(--qc-ink);
+}
+
+.question-card__button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.question-card__option:focus-visible,
+.question-card__textarea:focus-visible,
+.question-card__button:focus-visible,
+.question-card__chip:focus-visible {
+  outline: 3px solid #6fa8a0;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .question-card {
+    padding: 18px;
+  }
+
+  .question-card__prompt {
+    font-size: 1.1875rem;
+  }
+
+  .question-card__meta {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .question-card__bar {
+    transition: none;
+  }
+}
