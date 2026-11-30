@@ -2,7 +2,9 @@
 
 實習探索與準備助手，Microsoft × NCU AI Innovation Demo Day。
 
-目前是以 **React + TypeScript + Vite** 建立的前端初始骨架，使用 React Router 管理頁面網址、lucide-react 提供圖示、CSS 處理版型與響應式畫面。組員可在各自的功能目錄接續開發。
+前端使用 **React + TypeScript + Vite**，後端使用 **Node.js + TypeScript + Azure Functions v4**。前後端在同一個版本庫中，各自維護套件與啟動指令。
+
+目前已實作 Firebase Google 登入／登出與登入狀態監聽，以及後端的 `GET /api/health`。F1 探索、F2 職缺媒合與 F3 模擬面試仍以介面骨架為主；F3 已加入題庫、評估規範與 Prompt 組合程式，尚未接上語音辨識、AI 評估及個人紀錄保存。Firebase 實際登入與瀏覽器端 API 連線，仍須依本機設定進行驗證。
 
 ## 快速開始
 
@@ -14,7 +16,7 @@ VS Code Terminal 是終端介面，裡面可使用 PowerShell、Command Prompt�
 
 先取得團隊專案，在 VS Code 選擇「開啟資料夾」，開啟含有 `package.json` 的專案根目錄，再選擇「終端機 → 新增終端機」。
 
-使用 Node.js 22.12+（建議 Node 24）。確認 VS Code 檔案總管最上層有 `package.json`，且終端機位於該專案資料夾，再逐行貼上以下指令確認版本：
+建議團隊統一使用 **Node.js 24**，前端最低需求為 22.12；後端使用 Node.js 24 型別。確認 VS Code 檔案總管最上層有 `package.json`，且終端機位於該專案資料夾，再逐行貼上以下指令確認版本：
 
 ```sh
 node --version
@@ -23,54 +25,140 @@ npm --version
 
 兩行都應顯示版本號。若找不到 `node` 或 `npm`，請先安裝 Node.js，再重新開啟 VS Code。若終端機不在專案根目錄，可在 VS Code 檔案總管對專案根目錄資料夾按右鍵，選擇「在整合式終端機中開啟」。
 
+後端另需安裝 **Azure Functions Core Tools v4**，確認指令：
+
+```sh
+func --version
+```
+
+應顯示 `4.x.x`。Windows 可依[官方安裝說明](https://learn.microsoft.com/en-us/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools)使用 64 位元 MSI 安裝程式；目前開發環境已確認可使用 `4.17.0`。`@azure/functions` 是程式套件，Core Tools 才是提供 `func` 指令的本機執行工具，兩者都需要。
+
+若使用 npm 安裝 Core Tools 時卡在 `postinstall` 或下載失敗，可先停止安裝，執行 `npm uninstall -g azure-functions-core-tools`，再改用官方 MSI；之後完全關閉並重新開啟 VS Code，重新載入 PATH。若 `func` 仍回報找不到 npm 的 `lib/main.js`，在 PowerShell 執行 `Get-Command func -All` 檢查是否仍指向失效的舊啟動檔。標準 MSI 安裝位置也可直接檢查：
+
+```powershell
+& "$env:ProgramFiles\Microsoft\Azure Functions Core Tools\func.exe" --version
+```
+
 ### 2. 安裝專案套件
 
-在專案根目錄貼上：
+在專案根目錄安裝前端套件：
 
 ```sh
 npm ci
 ```
 
-等待指令成功結束後再進行下一步。專案已包含 `package-lock.json`，`npm ci` 會依鎖定版本安裝 React、Vite、TypeScript 等全部套件至 `node_modules/`，不需要逐一手動安裝。安裝需要網路；若出現錯誤，先處理錯誤再啟動網站。
+再安裝後端套件，這行也在專案根目錄執行：
+
+```sh
+npm --prefix backend ci
+```
+
+兩邊各有自己的 `package.json` 與 `package-lock.json`。前端套件安裝到 `node_modules/`，後端套件安裝到 `backend/node_modules/`；不用重新執行 `npm init`，也不必逐一安裝 Firebase、Azure Functions 或 TypeScript。安裝需要網路，指令成功結束後再進行下一步。
+
+根目錄 `package.json` 已透過 `overrides` 將 Firestore 使用的 `@grpc/grpc-js` 指定為 `1.13.7`。提交與取得套件變更時，請保留設定與 lockfile，並重新執行對應專案的 `npm audit`；不要為了清除警告直接執行 `npm audit fix --force`。
 
 ### 3. 建立本機環境設定
 
-在 VS Code 左側檔案總管操作：
+前端設定放在專案根目錄。首次設定時，在 VS Code 左側檔案總管操作：
 
 1. 選取根目錄的 `.env.example`，按 Ctrl+C，再按 Ctrl+V 複製一份。
 2. 將複製出的檔案重新命名為 `.env.local`，並確認仍放在專案根目錄。
-3. 若已有 `.env.local`，直接編輯既有檔案，保留已填好的本機設定。
+3. 若已有 `.env` 或 `.env.local`，直接編輯既有檔案，保留已填好的本機設定；同名變數以 `.env.local` 優先，避免兩份設定互相覆蓋。
 
-目前骨架可將設定值保持空白，直接進行下一步。後續需要串接服務時，再編輯根目錄的 `.env.local`：
+本機呼叫後端時，設定 API 基底網址，注意包含 `/api`：
 
-- `VITE_API_BASE_URL`：後續後端 API 的基底網址。
-- `VITE_FIREBASE_*`：預留給後續 Firebase 前端整合。
+```dotenv
+VITE_API_BASE_URL=http://localhost:7071/api
+```
+
+Google 登入需要填入 Firebase Web App 的 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_AUTH_DOMAIN`、`VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_APP_ID`。其餘 Storage、Messaging、Analytics 欄位依使用需求設定；目前沒有初始化這些服務。Firebase Console 須啟用 Authentication 的 Google 登入，並在 Authorized domains 加入本機與正式網站的網域。缺少必要登入設定時，仍可瀏覽公開頁面。
 
 此檔案與 `package.json` 同一層，不放在 `src/`，也不提交 Git。新增前端環境變數時，請同步更新 `.env.example`。
 
 **所有 `VITE_` 變數會進入公開前端；Azure API 金鑰、Firebase Admin 憑證只能放在後端環境設定中。** 修改環境變數後，需停止並重新執行 `npm run dev`。
 
-### 4. 啟動網站
+後端設定放在 `backend/local.settings.json`。首次設定時，在根目錄執行下列 PowerShell 指令；若檔案已存在，直接編輯，不要覆蓋已填的值：
+
+```powershell
+Copy-Item .\backend\local.settings.example.json .\backend\local.settings.json
+```
+
+範本已設定 Node.js 執行環境、7071 埠，以及允許 `http://localhost:5173`、`http://127.0.0.1:5173` 呼叫的本機 CORS 規則。`AzureWebJobsStorage` 在目前只有 HTTP API 的本機測試階段可留空；需要其他儲存體繫結或部署時再依需求設定。後端設定範本可提交 Git，實際的 `local.settings.json` 已被忽略；未來新增金鑰時只填入實際設定，範本保持空白。
+
+### 4. 啟動前後端
+
+開啟兩個終端機，開發期間都保持執行。停止各自的伺服器時按 Ctrl+C。
+
+**終端機 A：在專案根目錄啟動後端。**
+
+```sh
+cd backend
+npm start
+```
+
+`prestart` 會先執行 TypeScript 編譯，再由 `func start` 載入 `dist/index.js`。應看到：
+
+```text
+health: [GET] http://localhost:7071/api/health
+```
+
+若 PATH 尚未更新，但 MSI 版已安裝，可在 `backend` 目錄用 PowerShell 啟動：
+
+```powershell
+npm run build
+& "$env:ProgramFiles\Microsoft\Azure Functions Core Tools\func.exe" start
+```
+
+**終端機 B：在專案根目錄啟動前端。**
 
 ```sh
 npm run dev
 ```
 
-終端機顯示啟動成功後，開啟 http://127.0.0.1:5173 。開發期間保留這個終端機；停止伺服器按 Ctrl+C。目前固定使用 5173 埠號，埠號被占用時會停止啟動。
+終端機顯示啟動成功後，開啟 http://127.0.0.1:5173 。目前固定使用 5173 埠號，埠號被占用時會停止啟動。修改後端 TypeScript 後，停止後端並重新執行 `npm start`，讓編譯結果生效；目前沒有設定後端熱重載。
+
+### 5. 測試健康檢查與前端 API 呼叫
+
+在另一個 PowerShell 終端機測試後端：
+
+```powershell
+Invoke-RestMethod http://localhost:7071/api/health | ConvertTo-Json
+```
+
+預期回傳 HTTP 200 與以下 JSON：
+
+```json
+{
+  "status": "ok",
+  "service": "careerpilot-backend"
+}
+```
+
+健康檢查不需登入，只確認此 HTTP API 可回應，沒有檢查 Firebase、AI、資料庫或題庫讀取是否正常。
+
+接著開啟前端頁面 http://127.0.0.1:5173 ，在 Chrome／Edge 按 Ctrl+Shift+J 開啟 Console，執行：
+
+```js
+await (await import('/src/services/api.ts')).apiRequest('health')
+```
+
+預期得到相同的 `status` 與 `service`。這會透過現有的前端請求工具，驗證 `VITE_API_BASE_URL` 與瀏覽器的跨來源存取；這段直接匯入 `.ts` 的指令僅適用於 Vite 開發伺服器。若已關閉後端會出現連線錯誤；若未設定基底網址會得到 `NOT_CONFIGURED`；若有 CORS 錯誤，確認前端網址與 `local.settings.json` 的 `Host.CORS` 相符，修改後重啟後端。
+
+直接開啟健康檢查網址或用 PowerShell 呼叫成功，只代表後端能回應，仍需從前端頁面測試瀏覽器端連線。目前未加入網頁上的健康檢查按鈕。`npm run preview` 使用的 4173 埠不在預設本機 CORS 清單中。
 
 ### 日常開發與切換 branch
 
-**安裝是以本機專案資料夾為單位，不是每個 branch 各安裝一次。** 同一個資料夾切換分支時，`node_modules/` 和 `.env.local` 通常會保留；它們已被 Git 忽略，不會隨分支切換成另一份。
+**安裝是以本機專案資料夾為單位，不是每個 branch 各安裝一次。** 同一個資料夾切換分支時，前後端的 `node_modules/`、前端本機環境設定與 `backend/local.settings.json` 通常會保留；它們已被 Git 忽略，不會隨分支切換成另一份。
 
 | 情境                                                                                | 需要執行的指令或操作                                    |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| 每位組員首次取得專案                                                                | 完成上方步驟 1～4。                                     |
-| 同一份專案，隔天繼續開發                                                            | 執行 `npm run dev`。                                  |
-| 切換 branch，套件清單沒有變更                                                       | 重新執行 `npm run dev`，不必重裝套件。                |
-| 切換 branch、pull 或 merge 後，`package.json` 或 `package-lock.json` 有套件變更 | 先執行 `npm ci`，成功後再執行 `npm run dev`。       |
+| 每位組員首次取得專案                                                                | 完成上方步驟 1～5。                                     |
+| 同一份專案，隔天繼續開發                                                            | 根目錄執行 `npm run dev`，另一個終端機在 `backend` 執行 `npm start`。 |
+| 切換 branch，套件清單沒有變更                                                       | 重啟前後端，不必重裝套件。                              |
+| 切換 branch、pull 或 merge 後，有套件變更                                            | 前端變更在根目錄執行 `npm ci`；後端變更執行 `npm --prefix backend ci`。 |
 | 不確定目前套件是否符合分支                                                          | 可重新執行 `npm ci`，依目前分支的 lockfile 重裝套件。 |
 | 換電腦、重新 clone，或另開一份 clone／Git worktree                                  | 在新的專案資料夾重新安裝套件、建立本機設定。            |
-| `.env.example` 新增變數                                                           | 將新欄位補進既有 `.env`，填入本機值後重啟 Vite。      |
+| `.env.example` 或 `local.settings.example.json` 新增變數                              | 補進對應本機設定，填值後重啟對應服務，不覆蓋原有設定。   |
 
 切換分支前先按 Ctrl+C 停止開發伺服器，並妥善提交或暫存目前修改。團隊版本庫建立後，例如切換到已存在的探索功能分支：
 
@@ -98,14 +186,15 @@ npm ci
 npm run dev
 ```
 
-需要為功能新增套件時，使用 `npm install 套件名稱`；開發工具使用 `npm install -D 套件名稱`（請將「套件名稱」換成實際名稱）。將更新的 `package.json` 與 `package-lock.json` 一起提交，其他組員取得變更後再執行 `npm ci`。
+需要為功能新增套件時，使用 `npm install 套件名稱`；開發工具使用 `npm install -D 套件名稱`（請將「套件名稱」換成實際名稱）。前端在根目錄安裝，後端在 `backend` 安裝。將更新的對應 `package.json` 與 `package-lock.json` 一起提交，其他組員取得變更後再在同一個專案目錄執行 `npm ci`。
 
 ### 型別檢查與建置預覽
 
-提交 PR 前，在專案根目錄執行正式建置；此指令會先檢查 TypeScript 型別：
+提交 PR 前，在專案根目錄分別確認前後端建置；兩者都會檢查 TypeScript 型別：
 
 ```sh
 npm run build
+npm --prefix backend run build
 ```
 
 建置成功後，如需檢查正式輸出，再執行：
@@ -122,14 +211,17 @@ npm run preview
 | `npm run typecheck` | 檢查前端與 Vite 設定檔的 TypeScript 型別。                  |
 | `npm run build`     | 先檢查型別，再產生正式建置檔案至 `dist/`。                |
 | `npm run preview`   | 預覽已建置的 `dist/`，預設網址為 http://127.0.0.1:4173 。 |
+| `npm --prefix backend run typecheck` | 檢查後端 TypeScript 型別，不輸出編譯檔。 |
+| `npm --prefix backend run build` | 編譯後端程式至 `backend/dist/`。 |
+| `npm --prefix backend start` | 先編譯後端，再啟動 Azure Functions。 |
 
-`node_modules/` 與 `dist/` 由工具產生，透過安裝或重新建置更新。
+前後端的 `node_modules/` 與 `dist/` 由工具產生，透過安裝或重新建置更新。後端目前沒有自動化測試指令；`npm test` 仍是初始化時的占位指令，不能當作驗收通過的依據。
 
 ## 專案架構
 
 ### 整體目錄樹
 
-以下為目前骨架；`node_modules/` 與 `dist/` 是安裝、建置產生的目錄：
+以下為目前架構；前後端的 `node_modules/` 與 `dist/` 是安裝、建置產生的目錄：
 
 ```text
 專案根目錄/
@@ -147,8 +239,11 @@ npm run preview
 │   ├── favicon.svg              # 網站圖示
 │   └── staticwebapp.config.json # Azure Static Web Apps 路由回退與回應標頭
 ├── src/                         # 前端原始碼，完整內容見下方 src 目錄樹
+├── backend/                     # Azure Functions 後端，獨立套件與編譯設定
+├── .github/workflows/           # Azure Static Web Apps 前端部署流程
 ├── docs/                        # 專案文件
-│   └── verification.md          # 初始骨架的驗證紀錄與待驗證清單
+│   ├── verification.md          # 初始骨架的歷史驗證紀錄
+│   └── interview-evaluation-rules.md # F3 評估設計與輸入輸出規範
 ├── node_modules/                # 安裝產生的套件目錄，不提交 Git
 └── dist/                        # 正式建置輸出，不提交 Git
 ```
@@ -165,7 +260,8 @@ src/
 │   ├── Layout.tsx              # 共用版型、導覽與頁面內容區
 │   └── navigation.ts           # 導覽項目的網址、名稱與圖示
 ├── config/                     # 前端應用設定
-│   └── app.ts                  # API 網址、模式與服務串接狀態
+│   ├── app-config.ts           # API 網址與模式設定
+│   └── firebase-config.ts      # Firebase Web App 初始化
 ├── features/                   # 各功能獨立開發區
 │   ├── home/
 │   │   └── HomePage.tsx        # 準備總覽首頁與功能入口
@@ -178,7 +274,8 @@ src/
 │   ├── history/
 │   │   └── HistoryPage.tsx     # H1 我的歷程分類與空白狀態
 │   └── auth/
-│       └── AuthProvider.tsx    # 登入狀態 Provider 與 hook，尚未串接 Firebase
+│       ├── AuthProvider.tsx    # 登入狀態、載入狀態、錯誤與重複操作處理
+│       └── auth.ts             # Google 登入、登出、狀態監聽及取得 ID token
 ├── services/                   # 共用的前端服務
 │   └── api.ts                  # API 請求、ID token 傳遞與錯誤處理
 ├── shared/                     # 跨功能共用元件
@@ -191,6 +288,31 @@ src/
 └── styles.css                  # 全站共用與響應式樣式
 ```
 
+### backend 目錄樹
+
+```text
+backend/
+├── package.json                # 後端套件、main 入口與啟動指令
+├── package-lock.json           # 後端套件版本鎖定
+├── tsconfig.json               # src → dist 的 TypeScript 編譯設定
+├── host.json                   # Azure Functions 主機設定
+├── local.settings.example.json # 可提交 Git 的本機設定範本
+├── local.settings.json         # 個人本機設定，不提交 Git
+└── src/
+    ├── index.ts                # 載入並註冊 API
+    ├── azure-functions/        # HTTP API 入口
+    │   └── health.ts           # GET /api/health
+    ├── features/               # 業務邏輯
+    │   └── interview/
+    │       └── interview-prompt.ts # 驗證評估輸入並組合 Prompt
+    └── data/
+        └── interview-questions.json # 面試題庫與規準資料
+```
+
+API 入口統一放在 `backend/src/azure-functions/`，業務邏輯放在 `backend/src/features/`。`src/index.ts` 目前匯入 `./azure-functions/health.js`；TypeScript 會解析對應 `.ts`，編譯後由 Node.js 載入 `.js`。新增 API 時，也要在後端入口加入匯入。
+
+題庫由後端維護，尚未提供題庫查詢 API。`interview-prompt.ts` 目前只驗證輸入並組合訊息，沒有呼叫 Azure OpenAI。完整評估設計見 [F3 評估規範](docs/interview-evaluation-rules.md)，其中的規劃架構與 API 不代表已全部實作。
+
 ### 前端啟動與 API 串接流程
 
 ```text
@@ -201,11 +323,13 @@ index.html
   → src/features/：顯示首頁、探索、職缺、面試或歷程頁面
 ```
 
-功能頁需要呼叫後端時，可透過 `src/services/api.ts` 的 `apiRequest<T>(path, options, token)` 發送請求。API 基底網址由 `src/config/app.ts` 讀取 `VITE_API_BASE_URL`，`token` 參數預留傳遞 Firebase ID token。
+功能頁需要呼叫後端時，可透過 `src/services/api.ts` 的 `apiRequest<T>(path, options, token)` 發送請求。API 基底網址由 `src/config/app-config.ts` 讀取 `VITE_API_BASE_URL`。例如 `apiRequest('health')` 會呼叫本機的 `http://localhost:7071/api/health`；不要在 path 再加一次 `/api`。
+
+`token` 參數可傳入 `src/features/auth/auth.ts` 取得的 Firebase ID token，請求工具會加入 Bearer header。後端私人 API 的 token 驗證尚待實作，前端登入不等於後端授權已完成。
 
 API 未設定時會拋出 `NOT_CONFIGURED`，不回傳假成功。`T` 是呼叫端型別，正式串接時仍需驗證回應內容。
 
-`src/` 內的 `services/` 都是前端程式。Azure AI 呼叫、Firebase ID token 的後端驗證與 Firebase Admin 操作應由後端處理；後續接 Azure Functions 時，可在根目錄新增 `api/`，目前尚無此目錄。
+根目錄 `src/` 內的 `services/` 都是前端程式。Azure AI 呼叫、Firebase ID token 的後端驗證與 Firebase Admin 操作由 `backend/` 負責。健康檢查目前是唯一已註冊的 API，沒有提供面試評估或個人資料存取。
 
 ## 開發與協作指南
 
@@ -230,7 +354,11 @@ API 未設定時會拋出 `NOT_CONFIGURED`，不回傳假成功。`T` 是呼叫�
 | 新增跨功能共用元件       | `src/shared/`。                                                               |
 | 調整全站與響應式樣式     | `src/styles.css`。                                                            |
 | 新增跨功能共用資料型別   | `src/types/domain.ts`，先確認欄位契約。                                       |
-| 調整 API 設定與請求處理  | `src/config/app.ts`、`src/services/api.ts`。                                |
+| 調整 API 設定與請求處理  | `src/config/app-config.ts`、`src/services/api.ts`。                         |
+| 新增後端 HTTP API       | `backend/src/azure-functions/`，並在 `backend/src/index.ts` 匯入。         |
+| 實作後端面試業務邏輯    | `backend/src/features/interview/`。                                       |
+| 更新面試題庫與評估規範  | `backend/src/data/interview-questions.json`、`docs/interview-evaluation-rules.md`。 |
+| 新增後端環境變數        | 範本加空白欄位，本機值放 `backend/local.settings.json`。                  |
 | 調整網站標題、描述或圖示 | `index.html`、`public/favicon.svg`。                                        |
 | 新增前端環境變數         | 更新 `.env.example` 與本機 `.env`，再於使用處讀取。                         |
 | 新增套件或調整開發工具   | `package.json`、`vite.config.ts`、`tsconfig*.json`；套件版本由 npm 維護。 |
@@ -254,16 +382,16 @@ F1、F2 各自預留子路由。組員可在自己的功能目錄新增 `compone
 - 共同維護一個 GitHub repository，先合入骨架，再由 Ariel 與組員各自建立功能分支。
 - 各功能優先在自己的目錄開發；共用版型、樣式、路由與型別變更透過 PR 協調。
 - 新增共用型別或修改欄位前，先共同確認資料契約。
-- 提交原始碼與 lockfile；`node_modules/`、`dist/`、`.env.local` 已由 `.gitignore` 排除。
+- 提交前後端原始碼與各自的 lockfile；前後端 `node_modules/`、`dist/`、前端本機環境設定與 `backend/local.settings.json` 已由 `.gitignore` 排除。
 - 視覺使用 CSS 與 lucide 圖示；Google Fonts 無網路時會回退系統字型。
 
 ## 後續串接順序
 
-1. 確認 F1、F2、F3 的共用 schema、UID 與版本欄位；加入核准的 Demo JSON。
-2. 組員在 explore / jobs 實作 F1、F2；Ariel 在 interview 實作抽題、錄音、逐字稿校正與回饋。
-3. 替換 AuthProvider 為 Firebase onAuthStateChanged，補上登入取消、錯誤、返回原操作與草稿保留。
-4. 接 Firestore / Storage，驗證兩帳號隔離、刪除與登出清除私人快取。
-5. 後端 Azure Functions 驗 ID token，再呼叫 Azure OpenAI / Speech，秘密留在後端。
+1. 依快速開始的測試步驟驗證瀏覽器端 API 呼叫，並實測 Google 登入、取消、重整後狀態恢復與登出；目前 Provider 已接入狀態監聽。
+2. 確認 F1、F2、F3 的共用 schema、UID、題型與版本欄位，依題庫與評估規範建立後端 API。
+3. 組員在 explore / jobs 實作 F1、F2；Ariel 在 interview 實作抽題、錄音、逐字稿校正與回饋。
+4. 後端先驗證 Firebase ID token，再接上私人資料與 Azure OpenAI / Speech。AI 回傳結果需要後端驗證，秘密留在後端。
+5. 接 Firestore / Storage，驗證兩帳號資料隔離、刪除與登出清除私人快取。
 
 ## Azure Static Web Apps 部署
 
@@ -275,4 +403,6 @@ F1、F2 各自預留子路由。組員可在自己的功能目錄新增 `compone
 | Output location | `dist`          |
 | Build command   | `npm run build` |
 
-目前尚未建立 Azure 資源、公開部署、GitHub Actions 或 Firebase 安全規則；後續由團隊自己的版本庫與雲端專案串接。
+目前已有 `.github/workflows/azure-static-web-apps-calm-tree-003fafc00.yml`，設定為前端部署，`api_location` 仍是空字串，沒有包含 `backend`。後端雲端部署、正式 CORS、正式環境變數與 Firebase 資料存取規則仍需另外設定及驗證；`local.settings.json` 的設定只用於本機。
+
+正式前端建置前，須在部署環境提供 Firebase Web 設定與正式的 `VITE_API_BASE_URL`，不可把 `http://localhost:7071/api` 當成正式 API 網址。前端 `VITE_` 變數在建置時寫入產物，後端秘密則設定於 Azure Function App 的應用程式設定。

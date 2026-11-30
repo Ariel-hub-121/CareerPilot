@@ -1,0 +1,1 @@
+import './azure-functions/health.js'

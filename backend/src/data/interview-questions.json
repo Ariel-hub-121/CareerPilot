@@ -1,0 +1,2402 @@
+[
+  {
+    "id": "question-001",
+    "version": "1",
+    "type_id": "personal",
+    "content": "請用一分鐘介紹你的學習背景與目前希望投入的實習方向。",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否交代相關背景"
+      },
+      {
+        "id": "evidence",
+        "description": "是否提出具體經驗或能力"
+      },
+      {
+        "id": "relevance",
+        "description": "是否連結實習方向"
+      }
+    ]
+  },
+  {
+    "id": "question-002",
+    "version": "1",
+    "type_id": "personal",
+    "content": "哪一項課堂經驗最能代表你的學習方式？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否指出課程與任務"
+      },
+      {
+        "id": "evidence",
+        "description": "是否解釋學習方法"
+      },
+      {
+        "id": "relevance",
+        "description": "是否說明具體收穫"
+      }
+    ]
+  },
+  {
+    "id": "question-003",
+    "version": "1",
+    "type_id": "personal",
+    "content": "你會用哪一項作品向陌生同事介紹自己的能力？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否交代作品用途"
+      },
+      {
+        "id": "evidence",
+        "description": "是否說明本人貢獻"
+      },
+      {
+        "id": "relevance",
+        "description": "是否指出能力證據"
+      }
+    ]
+  },
+  {
+    "id": "question-004",
+    "version": "1",
+    "type_id": "personal",
+    "content": "你目前最有把握的能力是什麼？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否明確指出能力"
+      },
+      {
+        "id": "evidence",
+        "description": "是否提供實際例子"
+      },
+      {
+        "id": "relevance",
+        "description": "是否說明適用範圍"
+      }
+    ]
+  },
+  {
+    "id": "question-005",
+    "version": "1",
+    "type_id": "personal",
+    "content": "哪一項能力仍需要加強，你正在怎麼練習？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否辨識具體缺口"
+      },
+      {
+        "id": "evidence",
+        "description": "是否提出已採取的練習"
+      },
+      {
+        "id": "relevance",
+        "description": "是否說明檢核方式"
+      }
+    ]
+  },
+  {
+    "id": "question-006",
+    "version": "1",
+    "type_id": "personal",
+    "content": "你選擇目前科系時考量了哪些因素？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否說明選擇因素"
+      },
+      {
+        "id": "evidence",
+        "description": "是否連結學習經驗"
+      },
+      {
+        "id": "relevance",
+        "description": "是否反映目前興趣"
+      }
+    ]
+  },
+  {
+    "id": "question-007",
+    "version": "1",
+    "type_id": "personal",
+    "content": "你如何描述自己在小組中的工作風格？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否描述工作習慣"
+      },
+      {
+        "id": "evidence",
+        "description": "是否提供小組例子"
+      },
+      {
+        "id": "relevance",
+        "description": "是否說明如何配合他人"
+      }
+    ]
+  },
+  {
+    "id": "question-008",
+    "version": "1",
+    "type_id": "personal",
+    "content": "哪些任務最容易讓你保持投入？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否指出任務特徵"
+      },
+      {
+        "id": "evidence",
+        "description": "是否說明投入原因"
+      },
+      {
+        "id": "relevance",
+        "description": "是否舉出相關經驗"
+      }
+    ]
+  },
+  {
+    "id": "question-009",
+    "version": "1",
+    "type_id": "personal",
+    "content": "你希望面試官從履歷以外多了解你哪一面？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否補充具體資訊"
+      },
+      {
+        "id": "evidence",
+        "description": "是否避免空泛形容"
+      },
+      {
+        "id": "relevance",
+        "description": "是否連結工作價值"
+      }
+    ]
+  },
+  {
+    "id": "question-010",
+    "version": "1",
+    "type_id": "personal",
+    "content": "你如何看待成績與實際能力之間的關係？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否區分成績與能力"
+      },
+      {
+        "id": "evidence",
+        "description": "是否提出實際證據"
+      },
+      {
+        "id": "relevance",
+        "description": "是否說明自身限制"
+      }
+    ]
+  },
+  {
+    "id": "question-011",
+    "version": "1",
+    "type_id": "personal",
+    "content": "哪一項非本科經驗對你的學習最有幫助？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否描述跨領域經驗"
+      },
+      {
+        "id": "evidence",
+        "description": "是否指出所學"
+      },
+      {
+        "id": "relevance",
+        "description": "是否連結其他任務"
+      }
+    ]
+  },
+  {
+    "id": "question-012",
+    "version": "1",
+    "type_id": "personal",
+    "content": "你偏好什麼樣的學習或工作環境？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否描述環境特徵"
+      },
+      {
+        "id": "evidence",
+        "description": "是否解釋偏好原因"
+      },
+      {
+        "id": "relevance",
+        "description": "是否說明適應不同環境的方法"
+      }
+    ]
+  },
+  {
+    "id": "question-013",
+    "version": "1",
+    "type_id": "personal",
+    "content": "你通常如何整理自己學過的知識？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否描述具體習慣"
+      },
+      {
+        "id": "evidence",
+        "description": "是否說明整理工具或方法"
+      },
+      {
+        "id": "relevance",
+        "description": "是否指出如何確認理解"
+      }
+    ]
+  },
+  {
+    "id": "question-014",
+    "version": "1",
+    "type_id": "personal",
+    "content": "如果要向非本科同學說明你的專長，你會怎麼介紹？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否使用易懂語言"
+      },
+      {
+        "id": "evidence",
+        "description": "是否提供具體用途"
+      },
+      {
+        "id": "relevance",
+        "description": "是否避免不必要術語"
+      }
+    ]
+  },
+  {
+    "id": "question-015",
+    "version": "1",
+    "type_id": "personal",
+    "content": "目前有哪些可配合的實習條件與限制？",
+    "criteria": [
+      {
+        "id": "background",
+        "description": "是否說明可投入時間"
+      },
+      {
+        "id": "evidence",
+        "description": "是否交代已知限制"
+      },
+      {
+        "id": "relevance",
+        "description": "是否區分確定與待確認事項"
+      }
+    ]
+  },
+  {
+    "id": "question-016",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "你希望透過這份實習接觸哪些實際工作？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否指出工作內容"
+      },
+      {
+        "id": "fit",
+        "description": "是否解釋興趣來源"
+      },
+      {
+        "id": "goal",
+        "description": "是否連結學習目標"
+      }
+    ]
+  },
+  {
+    "id": "question-017",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "閱讀職缺說明後，哪項任務最吸引你？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否引用具體任務"
+      },
+      {
+        "id": "fit",
+        "description": "是否說明吸引原因"
+      },
+      {
+        "id": "goal",
+        "description": "是否連結自身經驗"
+      }
+    ]
+  },
+  {
+    "id": "question-018",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "你為何希望現在開始實習，而非只修習課程？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否說明時機考量"
+      },
+      {
+        "id": "fit",
+        "description": "是否指出實務學習需求"
+      },
+      {
+        "id": "goal",
+        "description": "是否提出合理期待"
+      }
+    ]
+  },
+  {
+    "id": "question-019",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "你如何判斷這個職務與你的能力相符？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否指出職務要求"
+      },
+      {
+        "id": "fit",
+        "description": "是否提供能力證據"
+      },
+      {
+        "id": "goal",
+        "description": "是否辨識不足之處"
+      }
+    ]
+  },
+  {
+    "id": "question-020",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "你對申請的組織有哪些事前了解？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否提出具體資訊"
+      },
+      {
+        "id": "fit",
+        "description": "是否區分已知與推測"
+      },
+      {
+        "id": "goal",
+        "description": "是否說明與申請的關聯"
+      }
+    ]
+  },
+  {
+    "id": "question-021",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "假如兩份實習內容相近，你會依哪些因素選擇？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否提出比較因素"
+      },
+      {
+        "id": "fit",
+        "description": "是否解釋優先順序"
+      },
+      {
+        "id": "goal",
+        "description": "是否連結個人目標"
+      }
+    ]
+  },
+  {
+    "id": "question-022",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "你對這個產業的興趣來自哪裡？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否說明興趣起點"
+      },
+      {
+        "id": "fit",
+        "description": "是否提出探索經驗"
+      },
+      {
+        "id": "goal",
+        "description": "是否指出想深入的面向"
+      }
+    ]
+  },
+  {
+    "id": "question-023",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "你希望為實習團隊帶來什麼貢獻？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否指出可提供的能力"
+      },
+      {
+        "id": "fit",
+        "description": "是否連結團隊需求"
+      },
+      {
+        "id": "goal",
+        "description": "是否提出可行貢獻"
+      }
+    ]
+  },
+  {
+    "id": "question-024",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "如果實習包含大量基礎工作，你仍會想申請嗎？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否展現對工作內容的理解"
+      },
+      {
+        "id": "fit",
+        "description": "是否解釋取捨"
+      },
+      {
+        "id": "goal",
+        "description": "是否提出學習方式"
+      }
+    ]
+  },
+  {
+    "id": "question-025",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "哪一項公司產品或服務值得你深入了解？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否明確指出產品或服務"
+      },
+      {
+        "id": "fit",
+        "description": "是否說明觀察理由"
+      },
+      {
+        "id": "goal",
+        "description": "是否連結職務興趣"
+      }
+    ]
+  },
+  {
+    "id": "question-026",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "你希望實習經驗補足目前學校教育的哪個部分？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否指出學習缺口"
+      },
+      {
+        "id": "fit",
+        "description": "是否說明實務價值"
+      },
+      {
+        "id": "goal",
+        "description": "是否提出具體學習目標"
+      }
+    ]
+  },
+  {
+    "id": "question-027",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "你如何確認自己對這個職類的興趣不是一時好奇？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否描述探索行動"
+      },
+      {
+        "id": "fit",
+        "description": "是否提供觀察結果"
+      },
+      {
+        "id": "goal",
+        "description": "是否承認尚未確認之處"
+      }
+    ]
+  },
+  {
+    "id": "question-028",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "若職缺要求一項你尚未具備的能力，為什麼仍想申請？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否誠實交代缺口"
+      },
+      {
+        "id": "fit",
+        "description": "是否說明相關基礎"
+      },
+      {
+        "id": "goal",
+        "description": "是否提出補強計畫"
+      }
+    ]
+  },
+  {
+    "id": "question-029",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "你認為理想的實習成果應該包含什麼？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否提出明確成果"
+      },
+      {
+        "id": "fit",
+        "description": "是否兼顧團隊需求"
+      },
+      {
+        "id": "goal",
+        "description": "是否說明評估方式"
+      }
+    ]
+  },
+  {
+    "id": "question-030",
+    "version": "1",
+    "type_id": "motivation",
+    "content": "如果有機會向面試官詢問一件事，你最想了解什麼？",
+    "criteria": [
+      {
+        "id": "motivation",
+        "description": "是否提出具體問題"
+      },
+      {
+        "id": "fit",
+        "description": "是否反映對職務的準備"
+      },
+      {
+        "id": "goal",
+        "description": "是否說明問題的重要性"
+      }
+    ]
+  },
+  {
+    "id": "question-031",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次團隊遇到瓶頸時，你如何協助推進任務。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代團隊瓶頸"
+      },
+      {
+        "id": "action",
+        "description": "是否指出本人行動"
+      },
+      {
+        "id": "result",
+        "description": "是否說明推進結果"
+      }
+    ]
+  },
+  {
+    "id": "question-032",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你與組員對分工有不同看法的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明分歧原因"
+      },
+      {
+        "id": "action",
+        "description": "是否描述協調行動"
+      },
+      {
+        "id": "result",
+        "description": "是否交代分工結果"
+      }
+    ]
+  },
+  {
+    "id": "question-033",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你主動發現並處理問題的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代發現問題的過程"
+      },
+      {
+        "id": "action",
+        "description": "是否說明主動行動"
+      },
+      {
+        "id": "result",
+        "description": "是否描述實際影響"
+      }
+    ]
+  },
+  {
+    "id": "question-034",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你在期限前未能完成原訂計畫的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明延誤原因"
+      },
+      {
+        "id": "action",
+        "description": "是否交代補救行動"
+      },
+      {
+        "id": "result",
+        "description": "是否指出後續改善"
+      }
+    ]
+  },
+  {
+    "id": "question-035",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你收到不認同的回饋後如何處理。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否描述回饋內容"
+      },
+      {
+        "id": "action",
+        "description": "是否說明回應與調整"
+      },
+      {
+        "id": "result",
+        "description": "是否指出反思"
+      }
+    ]
+  },
+  {
+    "id": "question-036",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你需要快速學會陌生工具的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明學習需求"
+      },
+      {
+        "id": "action",
+        "description": "是否交代學習步驟"
+      },
+      {
+        "id": "result",
+        "description": "是否提供應用成果"
+      }
+    ]
+  },
+  {
+    "id": "question-037",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你協助同學理解困難概念的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代理解障礙"
+      },
+      {
+        "id": "action",
+        "description": "是否說明解釋方式"
+      },
+      {
+        "id": "result",
+        "description": "是否確認對方理解"
+      }
+    ]
+  },
+  {
+    "id": "question-038",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你同時處理多項課業或活動的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明任務限制"
+      },
+      {
+        "id": "action",
+        "description": "是否描述排序方法"
+      },
+      {
+        "id": "result",
+        "description": "是否交代完成情況"
+      }
+    ]
+  },
+  {
+    "id": "question-039",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你提出新點子並嘗試實作的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明原始問題"
+      },
+      {
+        "id": "action",
+        "description": "是否描述本人實作"
+      },
+      {
+        "id": "result",
+        "description": "是否說明驗證結果"
+      }
+    ]
+  },
+  {
+    "id": "question-040",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你必須修正自己錯誤判斷的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否指出原判斷"
+      },
+      {
+        "id": "action",
+        "description": "是否說明修正依據"
+      },
+      {
+        "id": "result",
+        "description": "是否交代後續改變"
+      }
+    ]
+  },
+  {
+    "id": "question-041",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你在資訊不足時完成決策的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代資訊缺口"
+      },
+      {
+        "id": "action",
+        "description": "是否說明決策方法"
+      },
+      {
+        "id": "result",
+        "description": "是否反思結果"
+      }
+    ]
+  },
+  {
+    "id": "question-042",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你說服團隊嘗試不同方案的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明方案差異"
+      },
+      {
+        "id": "action",
+        "description": "是否提出溝通依據"
+      },
+      {
+        "id": "result",
+        "description": "是否交代團隊決定"
+      }
+    ]
+  },
+  {
+    "id": "question-043",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你負責整合不同組員成果的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代整合困難"
+      },
+      {
+        "id": "action",
+        "description": "是否描述協作與檢查"
+      },
+      {
+        "id": "result",
+        "description": "是否說明交付結果"
+      }
+    ]
+  },
+  {
+    "id": "question-044",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你在沒有明確指示下開始工作的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明模糊之處"
+      },
+      {
+        "id": "action",
+        "description": "是否描述釐清與行動"
+      },
+      {
+        "id": "result",
+        "description": "是否交代成果"
+      }
+    ]
+  },
+  {
+    "id": "question-045",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你發現團隊成果品質不符合期待的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否指出品質差距"
+      },
+      {
+        "id": "action",
+        "description": "是否說明改善行動"
+      },
+      {
+        "id": "result",
+        "description": "是否提供檢核結果"
+      }
+    ]
+  },
+  {
+    "id": "question-046",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你必須向他人承認錯誤的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代錯誤及影響"
+      },
+      {
+        "id": "action",
+        "description": "是否說明承擔與補救"
+      },
+      {
+        "id": "result",
+        "description": "是否指出預防措施"
+      }
+    ]
+  },
+  {
+    "id": "question-047",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你調整原本學習策略的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明原策略問題"
+      },
+      {
+        "id": "action",
+        "description": "是否描述調整方法"
+      },
+      {
+        "id": "result",
+        "description": "是否比較調整前後"
+      }
+    ]
+  },
+  {
+    "id": "question-048",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你在資源有限的情況下完成任務的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代資源限制"
+      },
+      {
+        "id": "action",
+        "description": "是否說明取捨"
+      },
+      {
+        "id": "result",
+        "description": "是否描述成果"
+      }
+    ]
+  },
+  {
+    "id": "question-049",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你在公開報告前處理突發問題的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代突發狀況"
+      },
+      {
+        "id": "action",
+        "description": "是否描述應對行動"
+      },
+      {
+        "id": "result",
+        "description": "是否說明報告結果"
+      }
+    ]
+  },
+  {
+    "id": "question-050",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你透過資料或證據改變團隊決定的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否指出原決策"
+      },
+      {
+        "id": "action",
+        "description": "是否說明證據與分析"
+      },
+      {
+        "id": "result",
+        "description": "是否交代決策變化"
+      }
+    ]
+  },
+  {
+    "id": "question-051",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你與不同專業背景的人合作的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代背景差異"
+      },
+      {
+        "id": "action",
+        "description": "是否描述溝通調整"
+      },
+      {
+        "id": "result",
+        "description": "是否指出合作成果"
+      }
+    ]
+  },
+  {
+    "id": "question-052",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你協助進度落後的組員的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明落後狀況"
+      },
+      {
+        "id": "action",
+        "description": "是否描述協助方式"
+      },
+      {
+        "id": "result",
+        "description": "是否兼顧分工與結果"
+      }
+    ]
+  },
+  {
+    "id": "question-053",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你必須遵守不熟悉規則的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明規則與任務"
+      },
+      {
+        "id": "action",
+        "description": "是否描述確認及遵循方式"
+      },
+      {
+        "id": "result",
+        "description": "是否指出所學"
+      }
+    ]
+  },
+  {
+    "id": "question-054",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你在成果不如預期後重新嘗試的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代預期與落差"
+      },
+      {
+        "id": "action",
+        "description": "是否說明重新嘗試的方法"
+      },
+      {
+        "id": "result",
+        "description": "是否描述結果或反思"
+      }
+    ]
+  },
+  {
+    "id": "question-055",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你安排活動或專案進度的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明目標與限制"
+      },
+      {
+        "id": "action",
+        "description": "是否描述本人規劃"
+      },
+      {
+        "id": "result",
+        "description": "是否交代執行結果"
+      }
+    ]
+  },
+  {
+    "id": "question-056",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你在團隊中接手他人未完成工作的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代交接情況"
+      },
+      {
+        "id": "action",
+        "description": "是否說明確認與接手行動"
+      },
+      {
+        "id": "result",
+        "description": "是否描述完成情況"
+      }
+    ]
+  },
+  {
+    "id": "question-057",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你平衡個人意見與團隊共識的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明意見差異"
+      },
+      {
+        "id": "action",
+        "description": "是否描述協商方法"
+      },
+      {
+        "id": "result",
+        "description": "是否說明最後共識"
+      }
+    ]
+  },
+  {
+    "id": "question-058",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你改善重複性工作流程的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否指出原流程問題"
+      },
+      {
+        "id": "action",
+        "description": "是否描述改善方式"
+      },
+      {
+        "id": "result",
+        "description": "是否提供可核實的變化"
+      }
+    ]
+  },
+  {
+    "id": "question-059",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請分享一次你向老師或同學求助以突破困難的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否交代卡關原因"
+      },
+      {
+        "id": "action",
+        "description": "是否描述求助及後續行動"
+      },
+      {
+        "id": "result",
+        "description": "是否說明學習結果"
+      }
+    ]
+  },
+  {
+    "id": "question-060",
+    "version": "1",
+    "type_id": "behavior",
+    "content": "請描述一次你完成具有挑戰性的個人目標的經驗。",
+    "criteria": [
+      {
+        "id": "context",
+        "description": "是否說明目標及難點"
+      },
+      {
+        "id": "action",
+        "description": "是否描述持續行動"
+      },
+      {
+        "id": "result",
+        "description": "是否交代成果或反思"
+      }
+    ]
+  },
+  {
+    "id": "question-061",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果主管交給你一項沒有明確驗收標準的任務，你會怎麼開始？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否辨識需求不清"
+      },
+      {
+        "id": "action",
+        "description": "是否提出釐清問題"
+      },
+      {
+        "id": "judgment",
+        "description": "是否規劃確認成果"
+      }
+    ]
+  },
+  {
+    "id": "question-062",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果兩位同事同時要求你優先完成不同任務，你會如何安排？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否辨識優先衝突"
+      },
+      {
+        "id": "action",
+        "description": "是否提出協調方式"
+      },
+      {
+        "id": "judgment",
+        "description": "是否說明排序依據"
+      }
+    ]
+  },
+  {
+    "id": "question-063",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果你預估無法準時交付工作，你會如何處理？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否及早辨識風險"
+      },
+      {
+        "id": "action",
+        "description": "是否提出通報與替代方案"
+      },
+      {
+        "id": "judgment",
+        "description": "是否說明後續追蹤"
+      }
+    ]
+  },
+  {
+    "id": "question-064",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果發現同事提供的資料可能有誤，你會怎麼確認？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否提出驗證方式"
+      },
+      {
+        "id": "action",
+        "description": "是否避免未確認指責"
+      },
+      {
+        "id": "judgment",
+        "description": "是否說明修正與通報"
+      }
+    ]
+  },
+  {
+    "id": "question-065",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果你不懂會議中使用的專業術語，你會如何跟上？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否描述當下確認方式"
+      },
+      {
+        "id": "action",
+        "description": "是否提出會後學習方法"
+      },
+      {
+        "id": "judgment",
+        "description": "是否避免假裝理解"
+      }
+    ]
+  },
+  {
+    "id": "question-066",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果主管給的回饋只有成果不夠好，你會如何改善？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否提出具體追問"
+      },
+      {
+        "id": "action",
+        "description": "是否規劃修正步驟"
+      },
+      {
+        "id": "judgment",
+        "description": "是否確認改善標準"
+      }
+    ]
+  },
+  {
+    "id": "question-067",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果團隊決定採用你不認同的方案，你會怎麼做？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否說明理性表達方式"
+      },
+      {
+        "id": "action",
+        "description": "是否尊重團隊決策"
+      },
+      {
+        "id": "judgment",
+        "description": "是否辨識需持續注意的風險"
+      }
+    ]
+  },
+  {
+    "id": "question-068",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果工作中發現涉及個人資料的檔案被公開，你會如何應對？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否避免擴散資料"
+      },
+      {
+        "id": "action",
+        "description": "是否提出適當通報"
+      },
+      {
+        "id": "judgment",
+        "description": "是否遵循授權與處理規範"
+      }
+    ]
+  },
+  {
+    "id": "question-069",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果實習第一週沒有足夠任務，你會如何利用時間？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否主動確認需求"
+      },
+      {
+        "id": "action",
+        "description": "是否提出合理學習活動"
+      },
+      {
+        "id": "judgment",
+        "description": "是否避免擅自操作資源"
+      }
+    ]
+  },
+  {
+    "id": "question-070",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果組員突然無法參與即將截止的工作，你會如何調整？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否評估剩餘任務"
+      },
+      {
+        "id": "action",
+        "description": "是否提出分工與協調"
+      },
+      {
+        "id": "judgment",
+        "description": "是否兼顧品質與期限"
+      }
+    ]
+  },
+  {
+    "id": "question-071",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果你需要使用陌生工具完成兩天後的任務，你會如何規劃？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否拆解必要技能"
+      },
+      {
+        "id": "action",
+        "description": "是否安排練習與求助"
+      },
+      {
+        "id": "judgment",
+        "description": "是否保留備援方案"
+      }
+    ]
+  },
+  {
+    "id": "question-072",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果使用者提出超出原需求的修改，你會怎麼回應？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否釐清新增需求"
+      },
+      {
+        "id": "action",
+        "description": "是否評估成本與影響"
+      },
+      {
+        "id": "judgment",
+        "description": "是否提出協調方案"
+      }
+    ]
+  },
+  {
+    "id": "question-073",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果你發現自己的報告引用了錯誤資料，你會如何補救？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否確認錯誤範圍"
+      },
+      {
+        "id": "action",
+        "description": "是否提出修正及告知"
+      },
+      {
+        "id": "judgment",
+        "description": "是否規劃預防方法"
+      }
+    ]
+  },
+  {
+    "id": "question-074",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果會議中你的建議遭到質疑，你會如何回應？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否理解質疑理由"
+      },
+      {
+        "id": "action",
+        "description": "是否提出證據或承認不足"
+      },
+      {
+        "id": "judgment",
+        "description": "是否保持建設性溝通"
+      }
+    ]
+  },
+  {
+    "id": "question-075",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果交付成果前發現一個小錯誤，你會如何決定是否延後？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否評估錯誤影響"
+      },
+      {
+        "id": "action",
+        "description": "是否提出風險與期限取捨"
+      },
+      {
+        "id": "judgment",
+        "description": "是否確認決策權限"
+      }
+    ]
+  },
+  {
+    "id": "question-076",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果團隊使用的工具突然無法運作，你會如何維持進度？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否先確認故障範圍"
+      },
+      {
+        "id": "action",
+        "description": "是否提出替代工作流程"
+      },
+      {
+        "id": "judgment",
+        "description": "是否說明溝通與恢復方式"
+      }
+    ]
+  },
+  {
+    "id": "question-077",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果你收到互相矛盾的需求文件，你會怎麼處理？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否辨識矛盾項目"
+      },
+      {
+        "id": "action",
+        "description": "是否尋找決策者確認"
+      },
+      {
+        "id": "judgment",
+        "description": "是否記錄一致版本"
+      }
+    ]
+  },
+  {
+    "id": "question-078",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果你被要求向非專業主管說明複雜成果，你會如何準備？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否確認受眾需求"
+      },
+      {
+        "id": "action",
+        "description": "是否選擇清楚的說明方式"
+      },
+      {
+        "id": "judgment",
+        "description": "是否安排理解檢核"
+      }
+    ]
+  },
+  {
+    "id": "question-079",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果工作量超過你可投入的實習時數，你會怎麼協調？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否說明工作量與限制"
+      },
+      {
+        "id": "action",
+        "description": "是否提出優先排序"
+      },
+      {
+        "id": "judgment",
+        "description": "是否及早溝通可交付範圍"
+      }
+    ]
+  },
+  {
+    "id": "question-080",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果你在遠端實習時長時間收不到回覆，你會如何繼續工作？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否提出適當追蹤方式"
+      },
+      {
+        "id": "action",
+        "description": "是否辨識可獨立進行的任務"
+      },
+      {
+        "id": "judgment",
+        "description": "是否避免自行做高風險決策"
+      }
+    ]
+  },
+  {
+    "id": "question-081",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果一項改善方案缺乏足夠證據，你會如何驗證？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否提出待驗證假設"
+      },
+      {
+        "id": "action",
+        "description": "是否規劃小規模測試"
+      },
+      {
+        "id": "judgment",
+        "description": "是否設定判斷標準"
+      }
+    ]
+  },
+  {
+    "id": "question-082",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果主管要求你使用生成式 AI 完成工作，你會如何確保品質？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否提出輸出驗證方法"
+      },
+      {
+        "id": "action",
+        "description": "是否考量資料授權及隱私"
+      },
+      {
+        "id": "judgment",
+        "description": "是否保留人工審查"
+      }
+    ]
+  },
+  {
+    "id": "question-083",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果團隊對成果的成功標準沒有共識，你會如何促成一致？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否蒐集不同期待"
+      },
+      {
+        "id": "action",
+        "description": "是否提出可衡量標準"
+      },
+      {
+        "id": "judgment",
+        "description": "是否確認共同決議"
+      }
+    ]
+  },
+  {
+    "id": "question-084",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果實習任務需要跨部門取得資料，你會如何安排？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否辨識資料需求及負責人"
+      },
+      {
+        "id": "action",
+        "description": "是否提出清楚請求與時程"
+      },
+      {
+        "id": "judgment",
+        "description": "是否考量存取權限"
+      }
+    ]
+  },
+  {
+    "id": "question-085",
+    "version": "1",
+    "type_id": "situational",
+    "content": "如果你在實習中發現工作內容與職缺描述不同，你會怎麼處理？",
+    "criteria": [
+      {
+        "id": "analysis",
+        "description": "是否區分實際落差"
+      },
+      {
+        "id": "action",
+        "description": "是否提出適當溝通方式"
+      },
+      {
+        "id": "judgment",
+        "description": "是否說明合理調整或決策"
+      }
+    ]
+  },
+  {
+    "id": "question-086",
+    "version": "1",
+    "type_id": "technical",
+    "content": "請介紹一項作品使用的工具，以及你選擇它的理由。",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否說明工具用途"
+      },
+      {
+        "id": "method",
+        "description": "是否解釋選擇依據"
+      },
+      {
+        "id": "validation",
+        "description": "是否指出限制"
+      }
+    ]
+  },
+  {
+    "id": "question-087",
+    "version": "1",
+    "type_id": "technical",
+    "content": "你會如何確認自己交付的試算表沒有計算錯誤？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否提出公式檢查"
+      },
+      {
+        "id": "method",
+        "description": "是否使用測試資料或交叉驗證"
+      },
+      {
+        "id": "validation",
+        "description": "是否說明異常處理"
+      }
+    ]
+  },
+  {
+    "id": "question-088",
+    "version": "1",
+    "type_id": "technical",
+    "content": "如果收到含有缺失值的資料，你會如何開始整理？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否辨識缺失型態"
+      },
+      {
+        "id": "method",
+        "description": "是否說明處理依據"
+      },
+      {
+        "id": "validation",
+        "description": "是否避免任意填補造成偏差"
+      }
+    ]
+  },
+  {
+    "id": "question-089",
+    "version": "1",
+    "type_id": "technical",
+    "content": "你會如何判斷一張圖表是否有效傳達資訊？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否確認受眾與目的"
+      },
+      {
+        "id": "method",
+        "description": "是否檢查圖表選擇及標示"
+      },
+      {
+        "id": "validation",
+        "description": "是否說明驗證方法"
+      }
+    ]
+  },
+  {
+    "id": "question-090",
+    "version": "1",
+    "type_id": "technical",
+    "content": "請說明你如何將一項大型作業拆成可執行步驟。",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否拆解輸入與產出"
+      },
+      {
+        "id": "method",
+        "description": "是否說明依賴關係"
+      },
+      {
+        "id": "validation",
+        "description": "是否設定完成標準"
+      }
+    ]
+  },
+  {
+    "id": "question-091",
+    "version": "1",
+    "type_id": "technical",
+    "content": "如果程式輸出與預期不同，你會如何找出問題？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否提出重現問題方式"
+      },
+      {
+        "id": "method",
+        "description": "是否描述逐步定位方法"
+      },
+      {
+        "id": "validation",
+        "description": "是否驗證修正結果"
+      }
+    ]
+  },
+  {
+    "id": "question-092",
+    "version": "1",
+    "type_id": "technical",
+    "content": "你如何管理多人共同編輯的檔案版本？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否提出版本管理方法"
+      },
+      {
+        "id": "method",
+        "description": "是否說明衝突處理"
+      },
+      {
+        "id": "validation",
+        "description": "是否考量回復與追蹤"
+      }
+    ]
+  },
+  {
+    "id": "question-093",
+    "version": "1",
+    "type_id": "technical",
+    "content": "請說明你如何評估網路資料是否值得信任。",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否檢查來源與日期"
+      },
+      {
+        "id": "method",
+        "description": "是否提出交叉查證"
+      },
+      {
+        "id": "validation",
+        "description": "是否辨識可能偏誤"
+      }
+    ]
+  },
+  {
+    "id": "question-094",
+    "version": "1",
+    "type_id": "technical",
+    "content": "如果需要從大量資料找出重要資訊，你會怎麼做？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否定義重要資訊"
+      },
+      {
+        "id": "method",
+        "description": "是否提出篩選或分析方法"
+      },
+      {
+        "id": "validation",
+        "description": "是否確認結果品質"
+      }
+    ]
+  },
+  {
+    "id": "question-095",
+    "version": "1",
+    "type_id": "technical",
+    "content": "你如何確認一份分析報告的結論得到資料支持？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否連結結論與證據"
+      },
+      {
+        "id": "method",
+        "description": "是否檢查假設與限制"
+      },
+      {
+        "id": "validation",
+        "description": "是否避免過度推論"
+      }
+    ]
+  },
+  {
+    "id": "question-096",
+    "version": "1",
+    "type_id": "technical",
+    "content": "請說明你如何為一項新功能設計測試案例。",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否辨識預期行為"
+      },
+      {
+        "id": "method",
+        "description": "是否涵蓋正常及例外情況"
+      },
+      {
+        "id": "validation",
+        "description": "是否設定通過條件"
+      }
+    ]
+  },
+  {
+    "id": "question-097",
+    "version": "1",
+    "type_id": "technical",
+    "content": "如果系統操作流程讓使用者困惑，你會如何找出原因？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否提出觀察或訪談方法"
+      },
+      {
+        "id": "method",
+        "description": "是否辨識流程障礙"
+      },
+      {
+        "id": "validation",
+        "description": "是否規劃改善驗證"
+      }
+    ]
+  },
+  {
+    "id": "question-098",
+    "version": "1",
+    "type_id": "technical",
+    "content": "請說明你如何比較兩種解決同一問題的工具。",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否建立比較標準"
+      },
+      {
+        "id": "method",
+        "description": "是否考量成本及限制"
+      },
+      {
+        "id": "validation",
+        "description": "是否提出選擇依據"
+      }
+    ]
+  },
+  {
+    "id": "question-099",
+    "version": "1",
+    "type_id": "technical",
+    "content": "如果資料來源定期更新，你會如何維持報告的正確性？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否規劃更新與版本追蹤"
+      },
+      {
+        "id": "method",
+        "description": "是否提出資料品質檢查"
+      },
+      {
+        "id": "validation",
+        "description": "是否說明更新失敗處理"
+      }
+    ]
+  },
+  {
+    "id": "question-100",
+    "version": "1",
+    "type_id": "technical",
+    "content": "你會如何保護專案中的 API 金鑰或其他敏感設定？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否避免將秘密放入前端或版本庫"
+      },
+      {
+        "id": "method",
+        "description": "是否提出安全儲存與權限管理"
+      },
+      {
+        "id": "validation",
+        "description": "是否說明外洩處理"
+      }
+    ]
+  },
+  {
+    "id": "question-101",
+    "version": "1",
+    "type_id": "technical",
+    "content": "請說明你如何設計一份能交接給其他人的技術文件。",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否說明環境與操作步驟"
+      },
+      {
+        "id": "method",
+        "description": "是否記錄依賴與限制"
+      },
+      {
+        "id": "validation",
+        "description": "是否考量他人驗證"
+      }
+    ]
+  },
+  {
+    "id": "question-102",
+    "version": "1",
+    "type_id": "technical",
+    "content": "如果 AI 產生的摘要包含原文沒有的資訊，你會如何檢查？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否比對原文證據"
+      },
+      {
+        "id": "method",
+        "description": "是否辨識未支持的敘述"
+      },
+      {
+        "id": "validation",
+        "description": "是否提出修正或拒絕策略"
+      }
+    ]
+  },
+  {
+    "id": "question-103",
+    "version": "1",
+    "type_id": "technical",
+    "content": "你會如何規劃一項小型問卷調查以回答明確問題？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否界定研究問題"
+      },
+      {
+        "id": "method",
+        "description": "是否說明對象與題項設計"
+      },
+      {
+        "id": "validation",
+        "description": "是否考量偏差與資料分析"
+      }
+    ]
+  },
+  {
+    "id": "question-104",
+    "version": "1",
+    "type_id": "technical",
+    "content": "如果兩份資料表需要合併，你會先檢查哪些條件？",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否辨識共同鍵值"
+      },
+      {
+        "id": "method",
+        "description": "是否檢查重複與缺失"
+      },
+      {
+        "id": "validation",
+        "description": "是否驗證合併結果"
+      }
+    ]
+  },
+  {
+    "id": "question-105",
+    "version": "1",
+    "type_id": "technical",
+    "content": "請說明你如何衡量一項流程改善是否有效。",
+    "criteria": [
+      {
+        "id": "understanding",
+        "description": "是否建立改善前基準"
+      },
+      {
+        "id": "method",
+        "description": "是否選擇合理指標"
+      },
+      {
+        "id": "validation",
+        "description": "是否說明比較限制"
+      }
+    ]
+  },
+  {
+    "id": "question-106",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你希望一年後能獨立完成哪些工作任務？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否提出具體能力目標"
+      },
+      {
+        "id": "plan",
+        "description": "是否說明目前基礎"
+      },
+      {
+        "id": "reflection",
+        "description": "是否提出學習路徑"
+      }
+    ]
+  },
+  {
+    "id": "question-107",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你目前正在探索哪些職涯方向？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否指出探索方向"
+      },
+      {
+        "id": "plan",
+        "description": "是否說明選擇原因"
+      },
+      {
+        "id": "reflection",
+        "description": "是否提出驗證方式"
+      }
+    ]
+  },
+  {
+    "id": "question-108",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你如何安排未來一學期的技能培養？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否指出優先技能"
+      },
+      {
+        "id": "plan",
+        "description": "是否提出可執行時程"
+      },
+      {
+        "id": "reflection",
+        "description": "是否設定成果檢核"
+      }
+    ]
+  },
+  {
+    "id": "question-109",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你希望實習結束時留下什麼可展示的成果？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否提出具體成果"
+      },
+      {
+        "id": "plan",
+        "description": "是否考量保密與授權"
+      },
+      {
+        "id": "reflection",
+        "description": "是否說明能力連結"
+      }
+    ]
+  },
+  {
+    "id": "question-110",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "如果實習後發現該職類不適合自己，你會如何調整？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否提出反思依據"
+      },
+      {
+        "id": "plan",
+        "description": "是否規劃後續探索"
+      },
+      {
+        "id": "reflection",
+        "description": "是否保留可轉移能力"
+      }
+    ]
+  },
+  {
+    "id": "question-111",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你如何決定下一門值得修習的課程？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否辨識能力缺口"
+      },
+      {
+        "id": "plan",
+        "description": "是否比較課程內容"
+      },
+      {
+        "id": "reflection",
+        "description": "是否連結職涯需求"
+      }
+    ]
+  },
+  {
+    "id": "question-112",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你會如何平衡升學探索與實習準備？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否說明個人考量"
+      },
+      {
+        "id": "plan",
+        "description": "是否提出時間安排"
+      },
+      {
+        "id": "reflection",
+        "description": "是否保留調整彈性"
+      }
+    ]
+  },
+  {
+    "id": "question-113",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你希望從實習指導者獲得哪一類回饋？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否指出具體回饋需求"
+      },
+      {
+        "id": "plan",
+        "description": "是否說明如何運用回饋"
+      },
+      {
+        "id": "reflection",
+        "description": "是否提出追蹤方式"
+      }
+    ]
+  },
+  {
+    "id": "question-114",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你打算如何持續了解目標產業的變化？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否提出可靠資訊來源"
+      },
+      {
+        "id": "plan",
+        "description": "是否規劃持續學習"
+      },
+      {
+        "id": "reflection",
+        "description": "是否說明如何轉化為行動"
+      }
+    ]
+  },
+  {
+    "id": "question-115",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "如果目標職缺要求與你目前能力有差距，你會如何安排補強順序？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否辨識差距"
+      },
+      {
+        "id": "plan",
+        "description": "是否依重要性排序"
+      },
+      {
+        "id": "reflection",
+        "description": "是否提出可檢核計畫"
+      }
+    ]
+  },
+  {
+    "id": "question-116",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你希望三年內建立什麼樣的專業能力組合？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否提出能力組合"
+      },
+      {
+        "id": "plan",
+        "description": "是否解釋選擇理由"
+      },
+      {
+        "id": "reflection",
+        "description": "是否規劃階段性行動"
+      }
+    ]
+  },
+  {
+    "id": "question-117",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你如何判斷一份實習是否幫助你接近長期目標？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否提出判斷指標"
+      },
+      {
+        "id": "plan",
+        "description": "是否比較實習內容與目標"
+      },
+      {
+        "id": "reflection",
+        "description": "是否說明回顧方式"
+      }
+    ]
+  },
+  {
+    "id": "question-118",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你會如何建立並維護自己的作品集？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否規劃作品選擇"
+      },
+      {
+        "id": "plan",
+        "description": "是否描述貢獻與證據"
+      },
+      {
+        "id": "reflection",
+        "description": "是否考量更新及授權"
+      }
+    ]
+  },
+  {
+    "id": "question-119",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "如果未來職涯方向尚未確定，你會如何縮小探索範圍？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否承認未確定事項"
+      },
+      {
+        "id": "plan",
+        "description": "是否提出低成本探索方法"
+      },
+      {
+        "id": "reflection",
+        "description": "是否規劃比較與決策"
+      }
+    ]
+  },
+  {
+    "id": "question-120",
+    "version": "1",
+    "type_id": "career_planning",
+    "content": "你希望在下一次求職時，比現在多具備哪些能證明的能力？",
+    "criteria": [
+      {
+        "id": "goal",
+        "description": "是否指出具體能力"
+      },
+      {
+        "id": "plan",
+        "description": "是否提出可取得的證據"
+      },
+      {
+        "id": "reflection",
+        "description": "是否規劃實踐與檢核"
+      }
+    ]
+  }
+]
