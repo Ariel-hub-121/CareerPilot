@@ -6,6 +6,7 @@
   "scripts": {
   "build": "tsc",
   "typecheck": "tsc --noEmit",
+  "test:bank": "npm run build && node --test tests/interview-bank.test.cjs",
   "prestart": "npm run build",
   "start": "func start"
   },

@@ -3,37 +3,25 @@
  * 僅組合面試評估提示詞，不呼叫 Azure OpenAI、不存取資料庫。
  * question / rubric 必須由後端依回合的固定版本取得，不信任前端傳入的規準。
  */
-export const INTERVIEW_PROMPT_VERSION = "1.0.0";
+import type {
+  InterviewQuestion,
+  RubricCriterion,
+  InterviewRubric,
+  InterviewTranscript,
+} from './interview-types.js'
 
-export interface InterviewPromptQuestion {
-  question_id: string;
-  question_version: string;
-  type_id: string;
-  text: string;
-  rubric_id: string;
-  rubric_version: string;
-  evaluation_focus?: readonly { id: string; description: string }[];
-}
+export const INTERVIEW_PROMPT_VERSION = '1.0.0'
 
-export interface InterviewPromptCriterion {
-  criterion_id: string;
-  name: string;
-  description: string;
-  levels: Record<"0" | "1" | "2" | "3", string>;
-}
+export type InterviewPromptQuestion = InterviewQuestion
 
-export interface InterviewPromptRubric {
-  rubric_id: string;
-  rubric_version: string;
-  type_ids: readonly string[];
-  star_applicable: boolean;
-  criteria: readonly InterviewPromptCriterion[];
-}
+export type InterviewPromptCriterion = RubricCriterion
 
-export interface InterviewPromptTranscript {
-  status: "draft" | "confirmed";
-  confirmed_text: string | null;
-}
+export type InterviewPromptRubric = InterviewRubric
+
+export type InterviewPromptTranscript = Pick<
+  InterviewTranscript,
+  'status' | 'confirmed_text'
+>
 
 export interface InterviewPromptInput {
   question: InterviewPromptQuestion;

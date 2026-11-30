@@ -214,8 +214,9 @@ npm run preview
 | `npm --prefix backend run typecheck` | 檢查後端 TypeScript 型別，不輸出編譯檔。 |
 | `npm --prefix backend run build` | 編譯後端程式至 `backend/dist/`。 |
 | `npm --prefix backend start` | 先編譯後端，再啟動 Azure Functions。 |
+| `npm --prefix backend run test:bank` | 先編譯，再執行題庫載入、資料格式、引用與發布驗證測試；使用合成測試資料。 |
 
-前後端的 `node_modules/` 與 `dist/` 由工具產生，透過安裝或重新建置更新。後端目前沒有自動化測試指令；`npm test` 仍是初始化時的占位指令，不能當作驗收通過的依據。
+前後端的 `node_modules/` 與 `dist/` 由工具產生，透過安裝或重新建置更新。後端題庫測試使用 `npm --prefix backend run test:bank`；`npm test` 仍是初始化時的占位指令。題庫測試通過不代表正式題庫已完成人工審查。
 
 ## 專案架構
 
@@ -306,12 +307,21 @@ backend/
     │   └── interview/
     │       └── interview-prompt.ts # 驗證評估輸入並組合 Prompt
     └── data/
-        └── interview-questions.json # 面試題庫與規準資料
+        ├── interview-bank.json # 合併題庫：題目、題型、規準、來源與發布清單
+        └── interview-questions.json # 轉換前的 120 題草稿，保留作為遷移依據
 ```
 
 API 入口統一放在 `backend/src/azure-functions/`，業務邏輯放在 `backend/src/features/`。`src/index.ts` 目前匯入 `./azure-functions/health.js`；TypeScript 會解析對應 `.ts`，編譯後由 Node.js 載入 `.js`。新增 API 時，也要在後端入口加入匯入。
 
 題庫由後端維護，尚未提供題庫查詢 API。`interview-prompt.ts` 目前只驗證輸入並組合訊息，沒有呼叫 Azure OpenAI。完整評估設計見 [F3 評估規範](docs/interview-evaluation-rules.md)，其中的規劃架構與 API 不代表已全部實作。
+
+`backend/src/features/interview/interview-bank.ts` 提供合併題庫的載入與驗證。唯一的題庫資料入口為 `backend/src/data/interview-bank.json`，包含 `release`、`sources`、`types`、`rubrics`、`questions`；後端編譯會將 JSON 複製到 `dist/data/interview-bank.json`。合併資料已納入既有 120 題、六種題型與四套規準，狀態保持 `draft`。原題的 ID、版本、文字與觀察重點保持不變，舊 `criteria` 改放 `evaluation_focus`，並依題型建立固定規準參照。
+
+`interview-questions.json` 保留作為轉換前的參考資料；新增題目或修訂內容請編輯合併題庫，不要維護兩份正式來源。合併資料中的各面向 0～3 級描述由 AI 依評估規範補寫，尚待人工審查。來源區分既有 AI 草稿、規準設計草稿及外部方法參考；保留先前的查核註記，但沒有重新查核網站，也沒有將方法參考網站標為個別題目的出處。
+
+合併格式的發布資料由 `InterviewBankRelease` 定義：`schema_version` 為數字 `1`，`bank_version` 為版本字串，`status` 為 `draft` 或 `published`；`question_versions` 與 `rubric_versions` 是「ID → 版本」物件，必須與資料完整一致。草稿的 `reviewed_by`、`reviewed_at` 可同時為 `null`，發布時需填入人工審查者與含時區的 ISO 8601 審查時間，並提供來源或原創說明。來源可保留 `verification`、`scope`、`checked_on`、`reuse_permission` 註記；這些註記不表示載入器已自行查證來源。
+
+`loadInterviewBank()` 讀檔後驗證，`validateInterviewBank()` 驗證傳入的未知資料。兩者允許檢查草稿；正式查題或抽題應使用 `getPublishedInterviewCatalog()`，它會重新驗證並拒絕草稿。驗證結果會凍結，避免後續程式改寫版本快照。人工審查與發布仍由團隊執行，驗證程式不會代為批准。
 
 ### 前端啟動與 API 串接流程
 
@@ -357,7 +367,7 @@ API 未設定時會拋出 `NOT_CONFIGURED`，不回傳假成功。`T` 是呼叫�
 | 調整 API 設定與請求處理  | `src/config/app-config.ts`、`src/services/api.ts`。                         |
 | 新增後端 HTTP API       | `backend/src/azure-functions/`，並在 `backend/src/index.ts` 匯入。         |
 | 實作後端面試業務邏輯    | `backend/src/features/interview/`。                                       |
-| 更新面試題庫與評估規範  | `backend/src/data/interview-questions.json`、`docs/interview-evaluation-rules.md`。 |
+| 更新面試題庫與評估規範  | `backend/src/data/interview-bank.json`、`docs/interview-evaluation-rules.md`。 |
 | 新增後端環境變數        | 範本加空白欄位，本機值放 `backend/local.settings.json`。                  |
 | 調整網站標題、描述或圖示 | `index.html`、`public/favicon.svg`。                                        |
 | 新增前端環境變數         | 更新 `.env.example` 與本機 `.env`，再於使用處讀取。                         |

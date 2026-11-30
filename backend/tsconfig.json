@@ -14,6 +14,6 @@
     "noEmitOnError": true,  // 編譯錯誤時不輸出檔案
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts"],   // 只編譯 backend/src 下的 TypeScript 檔案
+  "include": ["src/**/*.ts", "src/**/*.json"], // 編譯程式並複製 JSON 題庫到 dist
   "exclude": ["node_modules", "dist"]  // 排除 node_modules 與 dist 資料夾
 }
