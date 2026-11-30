@@ -2,7 +2,7 @@
   "release": {
     "schema_version": 1,
     "bank_version": "1.0.0",
-    "status": "draft",
+    "status": "published",
     "question_versions": {
       "question-001": "1",
       "question-002": "1",
@@ -131,8 +131,8 @@
       "R-SITUATION": "1.0.0",
       "R-TECH": "1.0.0"
     },
-    "reviewed_by": null,
-    "reviewed_at": null
+    "reviewed_by": "Ariel",
+    "reviewed_at": "2026-12-01T10:00:00+08:00"
   },
   "sources": [
     {

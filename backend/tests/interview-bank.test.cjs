@@ -241,12 +241,26 @@ test('actual packaged bank matches source data and preserves all 120 legacy ques
   })
 })
 
-test('actual bank remains an unreviewed draft and does not invent question-level external attribution', async () => {
+test('actual bank catalog access follows its release status', async () => {
   const bank = await loadInterviewBank()
-  assert.equal(bank.release.status, 'draft')
-  assert.equal(bank.release.reviewed_by, null)
-  assert.equal(bank.release.reviewed_at, null)
-  assert.throws(() => getPublishedInterviewCatalog(bank), hasCode('INTERVIEW_BANK_NOT_PUBLISHED'))
+  if (bank.release.status === 'published') {
+    assert.equal(typeof bank.release.reviewed_by, 'string')
+    assert.ok(bank.release.reviewed_by.trim().length > 0)
+    assert.equal(typeof bank.release.reviewed_at, 'string')
+    assert.ok(Number.isFinite(Date.parse(bank.release.reviewed_at)))
+    assert.deepEqual(getPublishedInterviewCatalog(bank), {
+      types: bank.types,
+      questions: bank.questions,
+      rubrics: bank.rubrics,
+    })
+  } else {
+    assert.equal(bank.release.status, 'draft')
+    assert.throws(() => getPublishedInterviewCatalog(bank), hasCode('INTERVIEW_BANK_NOT_PUBLISHED'))
+  }
+})
+
+test('actual bank preserves question-level source attribution', async () => {
+  const bank = await loadInterviewBank()
   const legacySource = bank.sources.find(source => source.source_id === 'LOCAL-QUESTION-DRAFT')
   assert.equal(legacySource.verification, 'not_verified')
   assert.deepEqual(legacySource.question_ids, bank.questions.map(question => question.question_id))
