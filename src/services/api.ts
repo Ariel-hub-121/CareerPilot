@@ -1,4 +1,4 @@
-import { appConfig } from '../config/app'
+import { appConfig } from '../config/app-config'
 import type { ApiErrorBody } from '../types/domain'
 
 export class ApiError extends Error {
