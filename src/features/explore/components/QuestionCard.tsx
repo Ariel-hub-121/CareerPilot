@@ -17,6 +17,10 @@ interface QuestionCardProps {
   onNext: () => void
   /** 第一題不用傳，就不會顯示「上一題」 */
   onBack?: () => void
+  /** 是否為從總覽頁進入的「單題修改模式」 */
+  isEditing?: boolean
+  /** 單題修改模式下點擊「取消修改」的處理函式 */
+  onCancelEdit?: () => void
 }
 
 export function QuestionCard({
@@ -28,6 +32,8 @@ export function QuestionCard({
   onChange,
   onNext,
   onBack,
+  isEditing = false,
+  onCancelEdit,
 }: QuestionCardProps) {
   const text = value?.text ?? ''
   const choice = value?.choice
@@ -78,7 +84,10 @@ export function QuestionCard({
       </div>
 
       <p className="question-card__meta">
-        <span>{dimension.title}</span>
+        <span>
+          {dimension.title}
+          {isEditing ? '（單題修改中）' : ''}
+        </span>
         <span>
           第 {index + 1} 題，共 {total} 題
         </span>
@@ -159,7 +168,15 @@ export function QuestionCard({
       </p>
 
       <div className="question-card__actions">
-        {onBack ? (
+        {isEditing && onCancelEdit ? (
+          <button
+            type="button"
+            className="question-card__button question-card__button--ghost"
+            onClick={onCancelEdit}
+          >
+            取消修改
+          </button>
+        ) : onBack ? (
           <button
             type="button"
             className="question-card__button question-card__button--ghost"
@@ -171,14 +188,23 @@ export function QuestionCard({
         ) : (
           <span />
         )}
+
         <button
           type="button"
           className="question-card__button question-card__button--primary"
           disabled={!canProceed}
           onClick={onNext}
         >
-          {isLast ? '完成並生成 AI 亮點' : '下一題'}
-          {!isLast && <ArrowRight size={18} aria-hidden="true" />}
+          {isEditing
+            ? '修改完成並重新分析'
+            : isLast
+              ? '完成並生成 AI 亮點'
+              : '下一題'}
+          {isEditing ? (
+            <Check size={18} aria-hidden="true" />
+          ) : (
+            !isLast && <ArrowRight size={18} aria-hidden="true" />
+          )}
         </button>
       </div>
     </section>

@@ -1,3 +1,4 @@
+import { apiRequest } from '../../../services/api'
 import { DIMENSIONS } from '../data/questions'
 import type {
   Answer,
@@ -5,8 +6,6 @@ import type {
   Question,
   QuestionAnswerPayload,
 } from '../types'
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
 /**
  * 將題庫定義（含 purpose）與使用者作答合併，讓後端 Azure OpenAI 獲得完整上下文
@@ -32,35 +31,76 @@ export function buildExplorePayload(
 }
 
 /**
- * 呼叫後端 API，由後端串接 Microsoft Azure OpenAI 進行分析並寫入資料庫
+ * 判斷是否為 apiRequest 在未設定 VITE_API_BASE_URL 時拋出的 NOT_CONFIGURED 錯誤
+ */
+function isNotConfiguredError(error: unknown): boolean {
+  if (error === 'NOT_CONFIGURED') return true
+  if (error instanceof Error && error.message === 'NOT_CONFIGURED') return true
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'NOT_CONFIGURED'
+  ) {
+    return true
+  }
+  return false
+}
+
+/**
+ * 依 README 規範驗證後端回傳的資料結構是否符合 ExploreAnalysisResult
+ */
+function isExploreAnalysisResult(data: unknown): data is ExploreAnalysisResult {
+  if (typeof data !== 'object' || data === null) return false
+  const record = data as Record<string, unknown>
+  return (
+    typeof record.headline === 'string' &&
+    Array.isArray(record.recommendedRoles) &&
+    Array.isArray(record.hardSkills) &&
+    Array.isArray(record.softSkills) &&
+    Array.isArray(record.resumeBullets) &&
+    typeof record.preferences === 'object' &&
+    record.preferences !== null
+  )
+}
+
+/**
+ * 呼叫共用 apiRequest 對接後端 Azure Functions / Azure OpenAI；
+ * 若尚未設定 VITE_API_BASE_URL（拋出 NOT_CONFIGURED），則自動退回本地模擬報告。
  */
 export async function analyzeExploreAnswers(
   questions: Question[],
   answers: Record<string, Answer>,
+  token?: string,
 ): Promise<ExploreAnalysisResult> {
   const payload = buildExplorePayload(questions, answers)
 
   try {
-    const response = await fetch(`${API_BASE_URL}/api/explore/analyze`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: payload }),
-    })
+    const data = await apiRequest<ExploreAnalysisResult>(
+      '/api/explore/analyze',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: payload }),
+      },
+      token,
+    )
 
-    if (!response.ok) {
-      throw new Error(`API error: ${response.status}`)
+    if (!isExploreAnalysisResult(data)) {
+      throw new Error('INVALID_EXPLORE_RESPONSE')
     }
 
-    const data: ExploreAnalysisResult = await response.json()
     return data
-  } catch {
-    // 若後端尚未啟動，自動退回本地模擬推導（方便前端開發與比賽 Demo 保底）
-    return generateFallbackAnalysis(answers)
+  } catch (error) {
+    if (isNotConfiguredError(error)) {
+      return generateFallbackAnalysis(answers)
+    }
+    throw error
   }
 }
 
 /**
- * 根據使用者實際填寫的選項與關鍵字，產生即時模擬分析結果
+ * 本地端模擬推導（僅在 VITE_API_BASE_URL 尚未設定時作為開發與 Demo 保底）
  */
 async function generateFallbackAnalysis(
   answers: Record<string, Answer>,
@@ -69,9 +109,21 @@ async function generateFallbackAnalysis(
 
   const passionChoice = answers['passion-4']?.choice ?? ''
   const roleMap: Record<string, string[]> = {
-    '這個視覺排版好醜': ['UI/UX 設計實習生', '前端介面開發實習生', '數位行銷視覺企劃'],
-    '這個操作流程好卡、不直覺': ['產品企劃 (PM) 實習生', '商業分析實習生', 'UX 研究實習生'],
-    '它背後的系統或資料怎麼跑這麼慢': ['後端工程實習生', '數據分析實習生', '資訊系統開發實習生'],
+    '這個視覺排版好醜': [
+      'UI/UX 設計實習生',
+      '前端介面開發實習生',
+      '數位行銷視覺企劃',
+    ],
+    '這個操作流程好卡、不直覺': [
+      '產品企劃 (PM) 實習生',
+      '商業分析實習生',
+      'UX 研究實習生',
+    ],
+    '它背後的系統或資料怎麼跑這麼慢': [
+      '後端工程實習生',
+      '數據分析實習生',
+      '資訊系統開發實習生',
+    ],
   }
 
   const recommendedRoles = roleMap[passionChoice] ?? [
@@ -82,7 +134,17 @@ async function generateFallbackAnalysis(
 
   const skillText = `${answers['skills-1']?.text ?? ''} ${answers['skills-2']?.text ?? ''}`
   const extractedSkills: string[] = []
-  const skillKeywords = ['Python', 'React', 'Excel', 'Figma', 'SQL', '簡報', '企劃', '程式', '數據']
+  const skillKeywords = [
+    'Python',
+    'React',
+    'Excel',
+    'Figma',
+    'SQL',
+    '簡報',
+    '企劃',
+    '程式',
+    '數據',
+  ]
   skillKeywords.forEach((kw) => {
     if (skillText.toLowerCase().includes(kw.toLowerCase())) {
       extractedSkills.push(kw)

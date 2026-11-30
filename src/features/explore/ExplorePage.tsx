@@ -30,6 +30,7 @@ interface SavedExploreState {
   activeQuestionIds: string[]
   answers: Record<string, Answer>
   analysisResult: ExploreAnalysisResult | null
+  isEditingSingle?: boolean
 }
 
 function loadSavedState(): SavedExploreState | null {
@@ -61,6 +62,12 @@ export function ExplorePage() {
   )
   const [analysisResult, setAnalysisResult] =
     useState<ExploreAnalysisResult | null>(saved?.analysisResult ?? null)
+  const [isEditingSingle, setIsEditingSingle] = useState<boolean>(
+    saved?.isEditingSingle ?? false,
+  )
+  const [editingBackup, setEditingBackup] = useState<Answer | undefined>(
+    undefined,
+  )
 
   // 依據 activeQuestionIds 取得目前題目清單
   const activeQuestions = useMemo(
@@ -85,13 +92,21 @@ export function ExplorePage() {
       activeQuestionIds,
       answers,
       analysisResult,
+      isEditingSingle,
     }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave))
     } catch {
       // 忽略無痕模式或儲存空間限制錯誤
     }
-  }, [stage, step, activeQuestionIds, answers, analysisResult])
+  }, [
+    stage,
+    step,
+    activeQuestionIds,
+    answers,
+    analysisResult,
+    isEditingSingle,
+  ])
 
   const question = activeQuestions[step]
 
@@ -106,6 +121,14 @@ export function ExplorePage() {
   }
 
   const handleNext = async () => {
+    // 若為從報告頁點入的單題修改模式，按完成後直接重新分析並返回報告
+    if (isEditingSingle) {
+      setEditingBackup(undefined)
+      setIsEditingSingle(false)
+      await runAnalysis(activeQuestions, answers)
+      return
+    }
+
     if (step < activeQuestions.length - 1) {
       setStep(step + 1)
     } else {
@@ -113,10 +136,36 @@ export function ExplorePage() {
     }
   }
 
+  const handleStartSingleEdit = (targetQuestion: Question, idx: number) => {
+    setEditingBackup(answers[targetQuestion.id])
+    setIsEditingSingle(true)
+    setStep(idx)
+    setStage('questions')
+  }
+
+  const handleCancelSingleEdit = () => {
+    if (question) {
+      setAnswers((prev) => {
+        const next = { ...prev }
+        if (editingBackup) {
+          next[question.id] = editingBackup
+        } else {
+          delete next[question.id]
+        }
+        return next
+      })
+    }
+    setEditingBackup(undefined)
+    setIsEditingSingle(false)
+    setStage('summary')
+  }
+
   const handleAddExtraQuestions = () => {
     const nextBatch = remainingExtraQuestions.slice(0, 3)
     if (nextBatch.length === 0) return
     const nextIds = [...activeQuestionIds, ...nextBatch.map((q) => q.id)]
+    setIsEditingSingle(false)
+    setEditingBackup(undefined)
     setActiveQuestionIds(nextIds)
     setStep(activeQuestions.length)
     setStage('questions')
@@ -127,6 +176,8 @@ export function ExplorePage() {
     setActiveQuestionIds(CORE_QUESTIONS.map((q) => q.id))
     setAnswers({})
     setAnalysisResult(null)
+    setIsEditingSingle(false)
+    setEditingBackup(undefined)
     setStep(0)
     setStage('intro')
   }
@@ -172,6 +223,8 @@ export function ExplorePage() {
           }
           onNext={handleNext}
           onBack={step > 0 ? () => setStep(step - 1) : undefined}
+          isEditing={isEditingSingle}
+          onCancelEdit={isEditingSingle ? handleCancelSingleEdit : undefined}
         />
       )}
 
@@ -315,10 +368,7 @@ export function ExplorePage() {
                       <button
                         type="button"
                         className="explore-edit-link"
-                        onClick={() => {
-                          setStep(idx)
-                          setStage('questions')
-                        }}
+                        onClick={() => handleStartSingleEdit(q, idx)}
                       >
                         <Pencil size={14} />
                         修改此題
