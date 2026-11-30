@@ -1,13 +1,15 @@
-// 設定 Azure Functions 的本機環境變數
 {
   "IsEncrypted": false,
   "Values": {
-    "FUNCTIONS_WORKER_RUNTIME": "node", // 設定 Azure Functions 使用 Node.js 執行環境
-    "AzureWebJobsStorage": ""
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "",
+    "AZURE_OPENAI_API_KEY": "",
+    "AZURE_OPENAI_BASE_URL": "",
+    "AZURE_OPENAI_DEPLOYMENT": ""
   },
   "Host": {
     "LocalHttpPort": 7071,
-    "CORS": "http://localhost:5173,http://127.0.0.1:5173", // 允許本機的 Vite 前端呼叫後端
+    "CORS": "http://localhost:5173,http://127.0.0.1:5173", 
     "CORSCredentials": false
   }
 }

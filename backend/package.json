@@ -4,18 +4,20 @@
   "description": "",
   "main": "dist/index.js",
   "scripts": {
-  "build": "tsc",
-  "typecheck": "tsc --noEmit",
-  "test:bank": "npm run build && node --test tests/interview-bank.test.cjs",
-  "prestart": "npm run build",
-  "start": "func start"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test:bank": "npm run build && node --test tests/interview-bank.test.cjs",
+    "prestart": "npm run build",
+    "start": "func start"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@azure/functions": "^4.17.1"
+    "@azure/functions": "^4.17.1",
+    "openai": "^7.65.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
