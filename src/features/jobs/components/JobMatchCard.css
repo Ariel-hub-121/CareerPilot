@@ -1,0 +1,66 @@
+.job-card__company-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.35rem;
+}
+
+.job-card__company-row .job-card__company {
+  margin: 0;
+}
+
+.job-card__source-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: 6px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.job-card__source-badge--104 {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.job-card__deadline {
+  font-weight: 600;
+  color: #0369a1;
+}
+
+.job-card__deadline--urgent {
+  font-weight: 700;
+  color: #b91c1c;
+}
+
+.job-card__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.job-card__footer .job-card__tip {
+  flex: 1 1 320px;
+}
+
+.job-card__link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  border-radius: 10px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.job-card__link-btn:hover {
+  background: var(--accent, #2563eb);
+}

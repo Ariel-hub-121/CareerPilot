@@ -1,0 +1,243 @@
+import {
+  AlertOctagon,
+  AlertTriangle,
+  Briefcase,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  DollarSign,
+  ExternalLink,
+  MapPin,
+  Sparkles,
+} from 'lucide-react'
+import type { InternshipJob, JobMatchEvaluation } from '../types'
+import { getPostingStatus } from '../utils/deadline'
+import './JobMatchCard.css'
+
+interface JobMatchCardProps {
+  evaluation: JobMatchEvaluation
+  /** 精選職缺會傳入完整職缺資訊；自訂貼上 JD 則為 undefined */
+  job?: InternshipJob
+  /** 自訂貼上 JD 時由 AI 萃取出的關鍵技能 */
+  extractedSkills?: string[]
+  /** 自訂貼上 JD 時使用者填寫的 104 / Cake 網址 */
+  customSourceUrl?: string
+}
+
+const LEVEL_META: Record<
+  JobMatchEvaluation['matchLevel'],
+  { label: string; className: string }
+> = {
+  high: { label: '高度契合', className: 'job-card__badge--high' },
+  medium: { label: '尚可考慮', className: 'job-card__badge--medium' },
+  low: { label: '需留意條件', className: 'job-card__badge--low' },
+}
+
+function formatDeadlineLabel(job: InternshipJob): {
+  text: string
+  isUrgent: boolean
+} {
+  const status = getPostingStatus(job)
+  if (job.deadlineKind === 'fixed' && job.applyDeadline) {
+    return {
+      text:
+        status === 'closing_soon'
+          ? `申請截止：${job.applyDeadline}（即將截止）`
+          : `申請截止：${job.applyDeadline}`,
+      isUrgent: status === 'closing_soon',
+    }
+  }
+  if (job.deadlineKind === 'rolling') {
+    return { text: '隨到隨審（額滿為止）', isUrgent: false }
+  }
+  return { text: '請回原網站確認截止日', isUrgent: false }
+}
+
+export function JobMatchCard({
+  evaluation,
+  job,
+  extractedSkills,
+  customSourceUrl,
+}: JobMatchCardProps) {
+  const levelInfo = LEVEL_META[evaluation.matchLevel]
+  const skillsToShow = job ? job.requiredSkills : (extractedSkills ?? [])
+  const deadlineInfo = job ? formatDeadlineLabel(job) : null
+  const targetUrl = job?.sourceUrl ?? (customSourceUrl?.trim() || undefined)
+
+  return (
+    <article
+      className={`job-card ${
+        evaluation.dealBreakerAlerts.length > 0 ? 'job-card--has-alert' : ''
+      }`}
+    >
+      {/* 卡片頂部：來源標籤、公司、職稱與適配分數 */}
+      <header className="job-card__header">
+        <div className="job-card__title-group">
+          <div className="job-card__company-row">
+            {job?.sourcePlatform && (
+              <span
+                className={`job-card__source-badge ${
+                  job.sourcePlatform === '104 人力銀行'
+                    ? 'job-card__source-badge--104'
+                    : ''
+                }`}
+              >
+                {job.sourcePlatform}
+              </span>
+            )}
+            <p className="job-card__company">
+              <Briefcase size={15} aria-hidden="true" />
+              <span>{evaluation.companyName}</span>
+              {job?.department && (
+                <span className="job-card__dept">・{job.department}</span>
+              )}
+            </p>
+          </div>
+          <h3 className="job-card__title">{evaluation.jobTitle}</h3>
+        </div>
+
+        <div className={`job-card__badge ${levelInfo.className}`}>
+          <span className="job-card__score">{evaluation.matchScore}%</span>
+          <span className="job-card__level">{levelInfo.label}</span>
+        </div>
+      </header>
+
+      {/* 職缺基本條件與申請期限 */}
+      {job && (
+        <div className="job-card__meta">
+          <span>
+            <MapPin size={14} aria-hidden="true" />
+            {job.location}（{job.workMode}）
+          </span>
+          <span>
+            <DollarSign size={14} aria-hidden="true" />
+            {job.salary}
+          </span>
+          <span>
+            <Clock size={14} aria-hidden="true" />
+            {job.duration}
+          </span>
+          {deadlineInfo && (
+            <span
+              className={
+                deadlineInfo.isUrgent ? 'job-card__deadline--urgent' : 'job-card__deadline'
+              }
+            >
+              <CalendarClock size={14} aria-hidden="true" />
+              {deadlineInfo.text}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* 職缺描述與日常任務（方便檢視 AI 排雷依據） */}
+      {job && (
+        <div className="job-card__desc-box">
+          <p className="job-card__desc">{job.description}</p>
+          {job.dailyTasks.length > 0 && (
+            <details className="job-card__tasks">
+              <summary>查看實際日常工作內容（AI 排雷檢核依據）</summary>
+              <ul>
+                {job.dailyTasks.map((task) => (
+                  <li key={task}>{task}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+
+      {/* 技能與文化標籤 */}
+      {(skillsToShow.length > 0 || (job && job.workStyleTags.length > 0)) && (
+        <div className="job-card__tags">
+          {skillsToShow.map((skill) => (
+            <span key={skill} className="job-card__tag job-card__tag--skill">
+              {skill}
+            </span>
+          ))}
+          {job?.workStyleTags.map((tag) => (
+            <span key={tag} className="job-card__tag">
+              #{tag}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* 可解釋 AI 媒合診斷區 */}
+      <div className="job-card__diagnosis">
+        {/* 紅燈：排雷警告（若觸犯 F1 dealBreakers 優先置頂顯示） */}
+        {evaluation.dealBreakerAlerts.length > 0 && (
+          <div
+            className="job-card__section job-card__section--alert"
+            role="alert"
+          >
+            <h4>
+              <AlertOctagon size={16} aria-hidden="true" />
+              排雷警示（與你的 F1 排除條件衝突）
+            </h4>
+            <ul>
+              {evaluation.dealBreakerAlerts.map((alert) => (
+                <li key={alert}>{alert}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* 綠燈：推薦亮點 */}
+        <div className="job-card__section job-card__section--match">
+          <h4>
+            <CheckCircle2 size={16} aria-hidden="true" />
+            為什麼推薦這份實習
+          </h4>
+          <ul>
+            {evaluation.matchReasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+
+        {/* 黃燈：技能缺口 */}
+        {evaluation.skillGaps.length > 0 && (
+          <div className="job-card__section job-card__section--gap">
+            <h4>
+              <AlertTriangle size={16} aria-hidden="true" />
+              建議面試前補強的能力缺口
+            </h4>
+            <ul>
+              {evaluation.skillGaps.map((gap) => (
+                <li key={gap}>{gap}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* 履歷微調建議 ＋ 外部投遞連結 */}
+        <div className="job-card__footer">
+          <div className="job-card__tip">
+            <Sparkles size={15} aria-hidden="true" />
+            <span>
+              <strong>履歷與面試切入點：</strong>
+              {evaluation.resumeTip}
+            </span>
+          </div>
+
+          {targetUrl && (
+            <a
+              href={targetUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="job-card__link-btn"
+            >
+              <span>
+                {job?.sourcePlatform === '104 人力銀行'
+                  ? '前往 104 搜尋／查看職缺'
+                  : '前往職缺官方頁面'}
+              </span>
+              <ExternalLink size={15} aria-hidden="true" />
+            </a>
+          )}
+        </div>
+      </div>
+    </article>
+  )
+}
