@@ -1,73 +1,84 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
+  ArrowLeft,
   Briefcase,
   CheckCircle2,
+  Info,
   Loader2,
   Pencil,
   Plus,
+  RotateCcw,
   Sparkles,
+  TriangleAlert,
 } from 'lucide-react'
 import { PageHeading } from '../../shared/PageHeading'
 import { FeaturePlaceholder } from '../../shared/FeaturePlaceholder'
+import { ApiError } from '../../services/api'
 import { QuestionCard } from './components/QuestionCard'
-import {
-  CORE_QUESTIONS,
-  DIMENSIONS,
-  EXTRA_QUESTIONS,
-  QUESTIONS,
-} from './data/questions'
+import { DIMENSIONS, EXTRA_QUESTIONS, QUESTIONS } from './data/questions'
 import { analyzeExploreAnswers } from './services/exploreApi'
-import type { Answer, ExploreAnalysisResult, Question } from './types'
+import {
+  clearExploreState,
+  createInitialState,
+  loadExploreState,
+  saveExploreState,
+} from './services/exploreStorage'
+import type { Answer, ExploreState, Question } from './types'
 import './ExplorePage.css'
 
-type Stage = 'intro' | 'questions' | 'analyzing' | 'summary'
-
-const STORAGE_KEY = 'ncu_intern_explore_state_v1'
-
-interface SavedExploreState {
-  stage: Stage
-  step: number
-  activeQuestionIds: string[]
-  answers: Record<string, Answer>
-  analysisResult: ExploreAnalysisResult | null
-  isEditingSingle?: boolean
+interface AnalysisError {
+  message: string
+  retryable: boolean
 }
 
-function loadSavedState(): SavedExploreState | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as SavedExploreState
-    // 若重新整理時剛好停在 analyzing，自動退回 summary 或 questions
-    if (parsed.stage === 'analyzing') {
-      parsed.stage = parsed.analysisResult ? 'summary' : 'questions'
-    }
-    return parsed
-  } catch {
-    return null
+function toAnalysisError(error: unknown): AnalysisError {
+  if (error instanceof ApiError) {
+    return { message: error.message, retryable: error.retryable }
   }
+  return { message: '分析時發生未預期的錯誤，請重試一次。', retryable: true }
+}
+
+/** 報告中的標籤清單；沒有內容時顯示說明，而不是留一塊空白 */
+function ReportTags({
+  items,
+  accent = false,
+  emptyText,
+}: {
+  items: string[]
+  accent?: boolean
+  emptyText: string
+}) {
+  if (items.length === 0) {
+    return <p className="explore-report__empty">{emptyText}</p>
+  }
+  return (
+    <div className="explore-report__tags">
+      {items.map((item) => (
+        <span
+          key={item}
+          className={
+            accent
+              ? 'explore-report__tag explore-report__tag--accent'
+              : 'explore-report__tag'
+          }
+        >
+          {item}
+        </span>
+      ))}
+    </div>
+  )
 }
 
 // F1 owner: teammate. Keep feature-specific components and services in this folder.
 export function ExplorePage() {
-  const saved = useMemo(() => loadSavedState(), [])
+  const navigate = useNavigate()
+  const [state, setState] = useState<ExploreState>(loadExploreState)
+  const [analysisError, setAnalysisError] = useState<AnalysisError | null>(null)
+  const analyzingRef = useRef(false)
 
-  const [stage, setStage] = useState<Stage>(saved?.stage ?? 'intro')
-  const [step, setStep] = useState<number>(saved?.step ?? 0)
-  const [activeQuestionIds, setActiveQuestionIds] = useState<string[]>(
-    saved?.activeQuestionIds ?? CORE_QUESTIONS.map((q) => q.id),
-  )
-  const [answers, setAnswers] = useState<Record<string, Answer>>(
-    saved?.answers ?? {},
-  )
-  const [analysisResult, setAnalysisResult] =
-    useState<ExploreAnalysisResult | null>(saved?.analysisResult ?? null)
-  const [isEditingSingle, setIsEditingSingle] = useState<boolean>(
-    saved?.isEditingSingle ?? false,
-  )
-  const [editingBackup, setEditingBackup] = useState<Answer | undefined>(
-    undefined,
-  )
+  const { stage, step, activeQuestionIds, answers, analysisResult, editing } =
+    state
 
   // 依據 activeQuestionIds 取得目前題目清單
   const activeQuestions = useMemo(
@@ -84,29 +95,10 @@ export function ExplorePage() {
     [activeQuestionIds],
   )
 
-  // 自動同步作答進度到 localStorage，防止重整頁面遺失
+  // 每次狀態改變都同步到 localStorage，防止重新整理遺失（讀寫與驗證集中在 exploreStorage）
   useEffect(() => {
-    const stateToSave: SavedExploreState = {
-      stage,
-      step,
-      activeQuestionIds,
-      answers,
-      analysisResult,
-      isEditingSingle,
-    }
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave))
-    } catch {
-      // 忽略無痕模式或儲存空間限制錯誤
-    }
-  }, [
-    stage,
-    step,
-    activeQuestionIds,
-    answers,
-    analysisResult,
-    isEditingSingle,
-  ])
+    saveExploreState(state)
+  }, [state])
 
   const question = activeQuestions[step]
 
@@ -114,72 +106,106 @@ export function ExplorePage() {
     targetQuestions: Question[],
     targetAnswers: Record<string, Answer>,
   ) => {
-    setStage('analyzing')
-    const result = await analyzeExploreAnswers(targetQuestions, targetAnswers)
-    setAnalysisResult(result)
-    setStage('summary')
+    if (analyzingRef.current) return
+    analyzingRef.current = true
+    setAnalysisError(null)
+    setState((prev) => ({ ...prev, stage: 'analyzing', editing: null }))
+    try {
+      // TODO(auth): 串接 Firebase 後，在這裡取得 ID token 並傳給 analyzeExploreAnswers
+      const result = await analyzeExploreAnswers(targetQuestions, targetAnswers)
+      setState((prev) => ({ ...prev, stage: 'summary', analysisResult: result }))
+    } catch (error) {
+      setAnalysisError(toAnalysisError(error))
+      setState((prev) => ({ ...prev, stage: 'error' }))
+    } finally {
+      analyzingRef.current = false
+    }
   }
 
   const handleNext = async () => {
-    // 若為從報告頁點入的單題修改模式，按完成後直接重新分析並返回報告
-    if (isEditingSingle) {
-      setEditingBackup(undefined)
-      setIsEditingSingle(false)
+    // 單題修改模式：按完成後直接重新分析並返回報告
+    if (editing) {
       await runAnalysis(activeQuestions, answers)
       return
     }
-
     if (step < activeQuestions.length - 1) {
-      setStep(step + 1)
+      setState((prev) => ({ ...prev, step: prev.step + 1 }))
     } else {
       await runAnalysis(activeQuestions, answers)
     }
   }
 
+  const handleBack = () => {
+    setState((prev) => ({ ...prev, step: Math.max(prev.step - 1, 0) }))
+  }
+
   const handleStartSingleEdit = (targetQuestion: Question, idx: number) => {
-    setEditingBackup(answers[targetQuestion.id])
-    setIsEditingSingle(true)
-    setStep(idx)
-    setStage('questions')
+    setState((prev) => ({
+      ...prev,
+      editing: {
+        questionId: targetQuestion.id,
+        backup: prev.answers[targetQuestion.id] ?? null,
+      },
+      step: idx,
+      stage: 'questions',
+    }))
   }
 
   const handleCancelSingleEdit = () => {
-    if (question) {
-      setAnswers((prev) => {
-        const next = { ...prev }
-        if (editingBackup) {
-          next[question.id] = editingBackup
-        } else {
-          delete next[question.id]
-        }
-        return next
-      })
-    }
-    setEditingBackup(undefined)
-    setIsEditingSingle(false)
-    setStage('summary')
+    setState((prev) => {
+      if (!prev.editing) return { ...prev, stage: 'summary' }
+      // 備份存在 state（也會存進 localStorage），重新整理後取消也能正確還原
+      const nextAnswers = { ...prev.answers }
+      if (prev.editing.backup) {
+        nextAnswers[prev.editing.questionId] = prev.editing.backup
+      } else {
+        delete nextAnswers[prev.editing.questionId]
+      }
+      return { ...prev, answers: nextAnswers, editing: null, stage: 'summary' }
+    })
   }
 
   const handleAddExtraQuestions = () => {
     const nextBatch = remainingExtraQuestions.slice(0, 3)
     if (nextBatch.length === 0) return
-    const nextIds = [...activeQuestionIds, ...nextBatch.map((q) => q.id)]
-    setIsEditingSingle(false)
-    setEditingBackup(undefined)
-    setActiveQuestionIds(nextIds)
-    setStep(activeQuestions.length)
-    setStage('questions')
+    setState((prev) => ({
+      ...prev,
+      activeQuestionIds: [
+        ...prev.activeQuestionIds,
+        ...nextBatch.map((q) => q.id),
+      ],
+      step: prev.activeQuestionIds.length,
+      editing: null,
+      stage: 'questions',
+    }))
   }
 
   const handleRestart = () => {
-    localStorage.removeItem(STORAGE_KEY)
-    setActiveQuestionIds(CORE_QUESTIONS.map((q) => q.id))
-    setAnswers({})
-    setAnalysisResult(null)
-    setIsEditingSingle(false)
-    setEditingBackup(undefined)
-    setStep(0)
-    setStage('intro')
+    clearExploreState()
+    setAnalysisError(null)
+    setState(createInitialState())
+  }
+
+  const handleRetry = () => {
+    void runAnalysis(activeQuestions, answers)
+  }
+
+  const handleBackToQuestions = () => {
+    setState((prev) => ({
+      ...prev,
+      stage: 'questions',
+      step: Math.max(activeQuestions.length - 1, 0),
+    }))
+  }
+
+  const handleBackToReport = () => {
+    setState((prev) => ({ ...prev, stage: 'summary' }))
+  }
+
+  const isDemoReport = analysisResult?.analysisMode === 'prewritten_demo'
+  const shownError: AnalysisError = analysisError ?? {
+    message: '分析時發生未預期的錯誤，請重試一次。',
+    retryable: true,
   }
 
   return (
@@ -202,7 +228,7 @@ export function ExplorePage() {
             <button
               type="button"
               className="explore-button explore-button--primary"
-              onClick={() => setStage('questions')}
+              onClick={() => setState((prev) => ({ ...prev, stage: 'questions' }))}
             >
               {Object.keys(answers).length > 0 ? '繼續未完成的問答' : '開始問答'}
             </button>
@@ -219,24 +245,71 @@ export function ExplorePage() {
           total={activeQuestions.length}
           value={answers[question.id]}
           onChange={(answer) =>
-            setAnswers((prev) => ({ ...prev, [question.id]: answer }))
+            setState((prev) => ({
+              ...prev,
+              answers: { ...prev.answers, [question.id]: answer },
+            }))
           }
           onNext={handleNext}
-          onBack={step > 0 ? () => setStep(step - 1) : undefined}
-          isEditing={isEditingSingle}
-          onCancelEdit={isEditingSingle ? handleCancelSingleEdit : undefined}
+          onBack={step > 0 ? handleBack : undefined}
+          isEditing={editing !== null}
+          onCancelEdit={editing ? handleCancelSingleEdit : undefined}
         />
       )}
 
       {stage === 'analyzing' && (
         <section className="explore-loading" aria-live="polite">
-          <Loader2 className="explore-loading__spinner" size={36} />
-          <h2 className="explore-loading__title">
-            Azure AI 正在為你萃取個人亮點...
-          </h2>
+          <Loader2
+            className="explore-loading__spinner"
+            size={36}
+            aria-hidden="true"
+          />
+          <h2 className="explore-loading__title">正在整理你的回答…</h2>
           <p className="explore-loading__desc">
-            正在整合你的經驗故事、硬實力標籤與理想實習條件，準備生成專屬分析報告。
+            正在整合你的經驗故事、硬實力標籤與理想實習條件，準備生成分析報告。
           </p>
+        </section>
+      )}
+
+      {stage === 'error' && (
+        <section className="explore-error" role="alert">
+          <TriangleAlert
+            className="explore-error__icon"
+            size={32}
+            aria-hidden="true"
+          />
+          <h2 className="explore-error__title">分析沒有完成</h2>
+          <p className="explore-error__desc">{shownError.message}</p>
+          <p className="explore-error__note">你的答案都還在，不會遺失。</p>
+          <div className="explore-actions explore-actions--center">
+            {shownError.retryable && (
+              <button
+                type="button"
+                className="explore-button explore-button--primary"
+                onClick={handleRetry}
+              >
+                <RotateCcw size={18} aria-hidden="true" />
+                重試分析
+              </button>
+            )}
+            <button
+              type="button"
+              className="explore-button"
+              onClick={handleBackToQuestions}
+            >
+              <ArrowLeft size={18} aria-hidden="true" />
+              回去修改答案
+            </button>
+            {analysisResult && (
+              <button
+                type="button"
+                className="explore-button"
+                onClick={handleBackToReport}
+              >
+                回到先前的報告（尚未反映剛才的修改）
+              </button>
+            )}
+          </div>
         </section>
       )}
 
@@ -244,73 +317,89 @@ export function ExplorePage() {
         <section className="explore-summary" aria-labelledby="explore-summary-title">
           {analysisResult && (
             <div className="explore-report">
-              <div className="explore-report__badge">
-                <CheckCircle2 size={16} />
-                <span>AI 個人探索報告已生成（已自動儲存供職缺媒合使用）</span>
+              <div
+                className={
+                  isDemoReport
+                    ? 'explore-report__badge explore-report__badge--demo'
+                    : 'explore-report__badge'
+                }
+              >
+                {isDemoReport ? (
+                  <Info size={16} aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                )}
+                <span>
+                  {isDemoReport
+                    ? '示範模式：這份報告不是 AI 即時產生，只整理你剛才填寫的內容，不會改寫成履歷句。'
+                    : 'AI 個人探索報告已生成'}
+                </span>
               </div>
+              <p className="explore-report__storage-note">
+                目前只暫存在這個瀏覽器，登入與雲端儲存功能開通後才會保存到帳號。
+              </p>
               <h2 id="explore-summary-title" className="explore-report__headline">
                 {analysisResult.headline}
               </h2>
 
               <div className="explore-report__group">
                 <h3>推薦探索的實習方向</h3>
-                <div className="explore-report__tags">
-                  {analysisResult.recommendedRoles.map((role) => (
-                    <span
-                      key={role}
-                      className="explore-report__tag explore-report__tag--accent"
-                    >
-                      {role}
-                    </span>
-                  ))}
-                </div>
+                <ReportTags
+                  items={analysisResult.recommendedRoles}
+                  accent
+                  emptyText="目前沒有足夠資訊推薦方向。"
+                />
               </div>
 
               <div className="explore-report__grid">
                 <div className="explore-report__group">
                   <h3>硬實力與工具</h3>
-                  <div className="explore-report__tags">
-                    {analysisResult.hardSkills.map((skill) => (
-                      <span key={skill} className="explore-report__tag">
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
+                  <ReportTags
+                    items={analysisResult.hardSkills}
+                    emptyText="尚未從你的回答中辨識出工具或技能。"
+                  />
                 </div>
 
                 <div className="explore-report__group">
                   <h3>軟實力與行為亮點</h3>
-                  <div className="explore-report__tags">
-                    {analysisResult.softSkills.map((skill) => (
-                      <span key={skill} className="explore-report__tag">
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
+                  <ReportTags
+                    items={analysisResult.softSkills}
+                    emptyText="尚未辨識出軟實力亮點。"
+                  />
                 </div>
               </div>
 
               <div className="explore-report__group">
-                <h3>可直接放進履歷的亮點草稿</h3>
-                <ul className="explore-report__bullets">
-                  {analysisResult.resumeBullets.map((bullet) => (
-                    <li key={bullet}>{bullet}</li>
-                  ))}
-                </ul>
+                <h3>
+                  {isDemoReport
+                    ? '你的原話整理（尚未改寫成履歷句）'
+                    : '可直接放進履歷的亮點草稿'}
+                </h3>
+                {analysisResult.resumeBullets.length > 0 ? (
+                  <ul className="explore-report__bullets">
+                    {analysisResult.resumeBullets.map((bullet) => (
+                      <li key={bullet}>{bullet}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="explore-report__empty">目前沒有可整理的內容。</p>
+                )}
               </div>
 
               <div className="explore-report__prefs">
                 <span>
                   <strong>首要目標：</strong>
-                  {analysisResult.preferences.primaryGoal}
+                  {analysisResult.preferences.primaryGoal || '尚未填寫'}
                 </span>
                 <span>
                   <strong>偏好環境：</strong>
-                  {analysisResult.preferences.workStyle}
+                  {analysisResult.preferences.workStyle || '尚未填寫'}
                 </span>
                 <span>
                   <strong>排雷條件：</strong>
-                  {analysisResult.preferences.dealBreakers.join('、')}
+                  {analysisResult.preferences.dealBreakers.length > 0
+                    ? analysisResult.preferences.dealBreakers.join('、')
+                    : '尚未填寫'}
                 </span>
               </div>
 
@@ -318,16 +407,9 @@ export function ExplorePage() {
                 <button
                   type="button"
                   className="explore-button explore-button--primary"
-                  onClick={() => {
-                    // 之後串接路由切換到功能二（職缺媒合頁面）
-                    window.dispatchEvent(
-                      new CustomEvent('explore:completed', {
-                        detail: analysisResult,
-                      }),
-                    )
-                  }}
+                  onClick={() => navigate('/jobs')}
                 >
-                  <Briefcase size={18} />
+                  <Briefcase size={18} aria-hidden="true" />
                   前往職缺媒合（功能二）
                 </button>
 
@@ -337,7 +419,7 @@ export function ExplorePage() {
                     className="explore-button"
                     onClick={handleAddExtraQuestions}
                   >
-                    <Plus size={18} />
+                    <Plus size={18} aria-hidden="true" />
                     再多探索 {Math.min(3, remainingExtraQuestions.length)} 題（讓分析更精準）
                   </button>
                 )}
@@ -370,7 +452,7 @@ export function ExplorePage() {
                         className="explore-edit-link"
                         onClick={() => handleStartSingleEdit(q, idx)}
                       >
-                        <Pencil size={14} />
+                        <Pencil size={14} aria-hidden="true" />
                         修改此題
                       </button>
                     </div>

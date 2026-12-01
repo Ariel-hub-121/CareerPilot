@@ -1,3 +1,5 @@
+import type { AnalysisMode } from '../../../types/domain'
+
 /** F1 探索問答專用型別（僅 explore 功能使用，不放進 src/types/domain.ts） */
 
 export type DimensionId =
@@ -63,8 +65,8 @@ export interface QuestionAnswerPayload {
   text: string
 }
 
-/** 後端 Azure OpenAI 回傳的個人亮點報告（供畫面展示、資料庫儲存與 F2 職缺媒合） */
-export interface ExploreAnalysisResult {
+/** 後端 Azure OpenAI 回傳的個人亮點報告內容（供畫面展示、資料庫儲存與 F2 職缺媒合） */
+export interface ExploreAnalysisPayload {
   /** 一句話個人定位摘要 */
   headline: string
   /** 推薦的實習職務方向（供 F2 媒合比對） */
@@ -75,10 +77,45 @@ export interface ExploreAnalysisResult {
   softSkills: string[]
   /** 轉化後的 STAR 履歷亮點句子 */
   resumeBullets: string[]
-  /** 供 F2 職缺篩選的條件與排雷清單 */
+  /** 供 F2 職缺篩選的條件與排雷清單；使用者沒填的欄位為空字串或空陣列 */
   preferences: {
     primaryGoal: string
     workStyle: string
     dealBreakers: string[]
   }
+}
+
+/**
+ * 前端實際使用的分析結果 = 報告內容 + 來源標記。
+ * analysisMode 沿用 src/types/domain.ts 的 AnalysisMode：
+ * - 'live_ai'：後端 AI 即時產生
+ * - 'prewritten_demo'：本機示範內容，畫面上必須標示，不可當成 AI 分析
+ */
+export interface ExploreAnalysisResult extends ExploreAnalysisPayload {
+  analysisMode: AnalysisMode
+}
+
+/** 頁面所處的階段。error 與 analyzing 只存在於畫面上，重新整理後會被還原。 */
+export type ExploreStage =
+  | 'intro'
+  | 'questions'
+  | 'analyzing'
+  | 'error'
+  | 'summary'
+
+/** 單題修改模式：記錄正在改哪一題，以及改之前的答案（取消時還原用） */
+export interface ExploreEditingState {
+  questionId: string
+  /** null 代表這題修改前沒有答案 */
+  backup: Answer | null
+}
+
+/** 頁面完整狀態，會存進 localStorage */
+export interface ExploreState {
+  stage: ExploreStage
+  step: number
+  activeQuestionIds: string[]
+  answers: Record<string, Answer>
+  analysisResult: ExploreAnalysisResult | null
+  editing: ExploreEditingState | null
 }

@@ -236,3 +236,61 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* 錯誤畫面 */
+.explore-error {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 40px 28px;
+  border: 1px solid #e0c4bd;
+  border-radius: 14px;
+  background: #fff;
+  text-align: center;
+  color: #16211f;
+}
+
+.explore-error__icon {
+  color: #a8442f;
+}
+
+.explore-error__title {
+  margin: 14px 0 8px;
+  font-size: 1.25rem;
+}
+
+.explore-error__desc {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.explore-error__note {
+  margin: 8px 0 0;
+  color: #566664;
+  font-size: 0.9375rem;
+}
+
+.explore-actions--center {
+  justify-content: center;
+}
+
+/* 示範內容標示與報告補充說明 */
+.explore-report__badge--demo {
+  border-radius: 10px;
+  background: #fbf0d9;
+  color: #6a4a0a;
+  line-height: 1.5;
+}
+
+.explore-report__storage-note {
+  margin: 10px 0 0;
+  color: #566664;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.explore-report__empty {
+  margin: 0;
+  color: #566664;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
