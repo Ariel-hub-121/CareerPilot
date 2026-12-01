@@ -1,4 +1,4 @@
-import { appConfig } from '../../../config/app'
+import { appConfig } from '../../../config/app-config'
 import { ApiError, apiRequest } from '../../../services/api'
 import { DIMENSIONS } from '../data/questions'
 import type {

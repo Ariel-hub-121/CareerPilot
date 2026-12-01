@@ -1,88 +1,107 @@
-import { appConfig } from '../../../config/app'
-import { ApiError, apiRequest } from '../../../services/api'
-import { DIMENSIONS } from '../data/questions'
+import type { AnalysisMode } from '../../../types/domain'
 import type {
   Answer,
+  ExploreAnalysisPayload,
   ExploreAnalysisResult,
-  Question,
-  QuestionAnswerPayload,
 } from '../types'
-import { generateDemoAnalysis } from './exploreDemo'
-import { parseAnalysisPayload } from './exploreSchema'
 
-/**
- * 將題庫定義（含 purpose）與使用者作答合併，讓後端 Azure OpenAI 獲得完整上下文
- */
-export function buildExplorePayload(
-  questions: Question[],
-  answers: Record<string, Answer>,
-): QuestionAnswerPayload[] {
-  return questions
-    .filter((q) => Boolean(answers[q.id]))
-    .map((q) => {
-      const ans = answers[q.id]
-      return {
-        questionId: q.id,
-        dimensionId: q.dimensionId,
-        dimensionTitle: DIMENSIONS[q.dimensionId].title,
-        prompt: q.prompt,
-        purpose: q.purpose,
-        choice: ans.choice,
-        text: ans.text.trim(),
-      }
-    })
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/**
- * 只有團隊在 src/config/app.ts 明確設為 'prewritten_demo' 時，才允許在 API 未設定時
- * 使用示範內容。改成 'live_ai' 之後，API 未設定會直接顯示錯誤，不會回傳假成功。
- */
-function isDemoFallbackAllowed(): boolean {
-  return appConfig.modes.analysis_mode === 'prewritten_demo'
+function toStringArray(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null
+  if (!value.every((item): item is string => typeof item === 'string')) {
+    return null
+  }
+  return value
 }
 
-/**
- * 呼叫後端 Azure Functions / Azure OpenAI 分析作答。
- * - 成功：回傳 analysisMode 為 'live_ai' 的結果
- * - API 未設定且為示範模式：回傳 analysisMode 為 'prewritten_demo' 的示範結果
- * - 其他情況（連線失敗、後端錯誤、回傳格式不正確）：丟出 ApiError，由畫面顯示錯誤與重試
- */
-export async function analyzeExploreAnswers(
-  questions: Question[],
-  answers: Record<string, Answer>,
-  token?: string,
-): Promise<ExploreAnalysisResult> {
-  const payload = buildExplorePayload(questions, answers)
+function isAnalysisMode(value: unknown): value is AnalysisMode {
+  return value === 'live_ai' || value === 'prewritten_demo'
+}
 
-  try {
-    // 注意：路徑會接在 VITE_API_BASE_URL 後面。基底網址不要再包含 /api，否則會變成 /api/api/...
-    const data = await apiRequest<unknown>(
-      '/api/explore/analyze',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: payload }),
-      },
-      token,
-    )
+export function parseAnswer(value: unknown): Answer | null {
+  if (!isRecord(value)) return null
+  if (typeof value.questionId !== 'string' || !value.questionId) {
+    return null
+  }
+  if (typeof value.text !== 'string') return null
+  if (value.choice !== undefined && typeof value.choice !== 'string') {
+    return null
+  }
 
-    const parsed = parseAnalysisPayload(data)
-    if (!parsed) {
-      throw new ApiError({
-        code: 'INVALID_EXPLORE_RESPONSE',
-        message: 'AI 回傳的內容格式不正確，請重試一次。',
-        retryable: true,
-      })
+  return {
+    questionId: value.questionId,
+    text: value.text,
+    ...(typeof value.choice === 'string' ? { choice: value.choice } : {}),
+  }
+}
+
+export function parseAnswers(value: unknown): Record<string, Answer> {
+  if (!isRecord(value)) return {}
+  const parsed: Record<string, Answer> = {}
+  for (const [key, item] of Object.entries(value)) {
+    const answer = parseAnswer(item)
+    if (answer) {
+      parsed[key] = answer
     }
-    return { ...parsed, analysisMode: 'live_ai' }
-  } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.code === 'NOT_CONFIGURED' &&
-      isDemoFallbackAllowed()
-    ) {
-      return generateDemoAnalysis(answers)
-    }
-    throw error
+  }
+  return parsed
+}
+
+export function parseAnalysisPayload(
+  value: unknown,
+): ExploreAnalysisPayload | null {
+  if (!isRecord(value)) return null
+  if (typeof value.headline !== 'string') return null
+
+  const recommendedRoles = toStringArray(value.recommendedRoles)
+  const hardSkills = toStringArray(value.hardSkills)
+  const softSkills = toStringArray(value.softSkills)
+  const resumeBullets = toStringArray(value.resumeBullets)
+
+  if (!recommendedRoles || !hardSkills || !softSkills || !resumeBullets) {
+    return null
+  }
+
+  if (!isRecord(value.preferences)) return null
+  const { primaryGoal, workStyle } = value.preferences
+  const dealBreakers = toStringArray(value.preferences.dealBreakers)
+
+  if (
+    typeof primaryGoal !== 'string' ||
+    typeof workStyle !== 'string' ||
+    !dealBreakers
+  ) {
+    return null
+  }
+
+  return {
+    headline: value.headline,
+    recommendedRoles,
+    hardSkills,
+    softSkills,
+    resumeBullets,
+    preferences: {
+      primaryGoal,
+      workStyle,
+      dealBreakers,
+    },
+  }
+}
+
+export function parseAnalysisResult(
+  value: unknown,
+): ExploreAnalysisResult | null {
+  if (!isRecord(value)) return null
+  if (!isAnalysisMode(value.analysisMode)) return null
+
+  const payload = parseAnalysisPayload(value)
+  if (!payload) return null
+
+  return {
+    ...payload,
+    analysisMode: value.analysisMode,
   }
 }
