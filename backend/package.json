@@ -7,6 +7,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test:bank": "npm run build && node --test tests/interview-bank.test.cjs",
+    "test:speech": "npm run build && node --test tests/speech-token.test.cjs",
     "prestart": "npm run build",
     "start": "func start"
   },
@@ -15,7 +16,9 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@azure/data-tables": "^13.3.2",
     "@azure/functions": "^4.17.1",
+    "firebase-admin": "^14.5.1",
     "openai": "^7.65.0",
     "zod": "^4.6.7"
   },

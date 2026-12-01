@@ -76,10 +76,11 @@ export interface InterviewAttempt {
 
 /** 一份特定版本的逐字稿。 */
 export interface InterviewTranscript {
+  transcript_id: string
   attempt_id: string
 
-  /** 從 1 開始；修改內容時建立新版本。 */
-  transcript_version: number
+  /** 從 '1' 開始的十進位正整數字串；修改內容時建立新版本。 */
+  transcript_version: string
 
   source: 'azure_speech' | 'manual'
 
@@ -137,7 +138,7 @@ export interface InterviewEvaluationOutput {
 export interface InterviewFeedback extends InterviewEvaluationOutput {
   feedback_id: string
   attempt_id: string
-  transcript_version: number
+  transcript_version: InterviewTranscript['transcript_version']
 
   question_id: string
   question_version: string
@@ -185,7 +186,7 @@ export interface SaveInterviewTranscriptRequest {
    * 建立第一版文字作答時為 null。
    * 修改已有逐字稿時，傳入目前版本以避免覆蓋新資料。
    */
-  expected_transcript_version: number | null
+  expected_transcript_version: InterviewTranscript['transcript_version'] | null
 
   draft_text: string
 }
@@ -197,7 +198,7 @@ export interface SaveInterviewTranscriptResponse {
 /** 確認已保存的特定版本，由後端將編輯稿建立為確認稿。 */
 export interface ConfirmInterviewTranscriptRequest {
   attempt_id: string
-  transcript_version: number
+  transcript_version: InterviewTranscript['transcript_version']
 }
 
 export type ConfirmInterviewTranscriptResponse =
@@ -206,7 +207,7 @@ export type ConfirmInterviewTranscriptResponse =
 /** 分析已確認的逐字稿；後端依 ID 取得內容與固定規準。 */
 export interface EvaluateInterviewRequest {
   attempt_id: string
-  transcript_version: number
+  transcript_version: InterviewTranscript['transcript_version']
 }
 
 export interface EvaluateInterviewResponse {

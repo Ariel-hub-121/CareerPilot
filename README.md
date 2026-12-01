@@ -4,7 +4,7 @@
 
 前端使用 **React + TypeScript + Vite**，後端使用 **Node.js + TypeScript + Azure Functions v4**。前後端在同一個版本庫中，各自維護套件與啟動指令。
 
-目前已實作 Firebase Google 登入／登出與登入狀態監聽，以及後端的 `GET /api/health`。F1 探索、F2 職缺媒合與 F3 模擬面試仍以介面骨架為主；F3 已加入題庫、評估規範與 Prompt 組合程式，尚未接上語音辨識、AI 評估及個人紀錄保存。Firebase 實際登入與瀏覽器端 API 連線，仍須依本機設定進行驗證。
+目前已實作 Firebase Google 登入／登出與登入狀態監聽，以及後端的 `GET /api/health`。F1 探索與 F2 職缺媒合仍以介面骨架為主；F3 模擬面試已加入抽題、錄音、Azure Speech 即時辨識與逐字稿校正，以及題庫、評估規範與 Prompt 組合程式，尚未接上 AI 評估及個人紀錄保存。Firebase 實際登入與瀏覽器端 API 連線，仍須依本機設定進行驗證。
 
 ## 快速開始
 
@@ -83,7 +83,48 @@ Google 登入需要填入 Firebase Web App 的 `VITE_FIREBASE_API_KEY`、`VITE_F
 Copy-Item .\backend\local.settings.example.json .\backend\local.settings.json
 ```
 
-範本已設定 Node.js 執行環境、7071 埠，以及允許 `http://localhost:5173`、`http://127.0.0.1:5173` 呼叫的本機 CORS 規則。`AzureWebJobsStorage` 在目前只有 HTTP API 的本機測試階段可留空；需要其他儲存體繫結或部署時再依需求設定。後端設定範本可提交 Git，實際的 `local.settings.json` 已被忽略；未來新增金鑰時只填入實際設定，範本保持空白。
+範本已設定 Node.js 執行環境、7071 埠，以及允許 `http://localhost:5173`、`http://127.0.0.1:5173` 呼叫的本機 CORS 規則。只測試健康檢查時，`AzureWebJobsStorage` 可留空；Speech Token API 需要 Table 儲存體以檢查頻率，設定方式見下方。後端設定範本可提交 Git，實際的 `local.settings.json` 已被忽略；未來新增金鑰時只填入實際設定，範本保持空白。
+
+#### Speech Token 後端設定
+
+在 `backend/local.settings.json` 的 `Values` 補上以下設定，正式部署時則放在 Function App 的應用程式設定：
+
+| 變數 | 用途 |
+| --- | --- |
+| `AZURE_SPEECH_KEY` | Azure Speech 資源的 Key，僅由後端讀取。 |
+| `AZURE_SPEECH_REGION` | 同一個 Speech 資源的區域，例如 `eastasia`；換 Token 位址由此建立。 |
+| `FIREBASE_PROJECT_ID` | 與前端登入使用的 Firebase Project ID 相同，供後端驗證 ID token。 |
+| `SPEECH_RATE_LIMIT_STORAGE_CONNECTION_STRING` | 儲存限流計數的 Azure Storage 連線字串；留空時使用 `AzureWebJobsStorage`。需有建立與讀寫 Table 的權限。 |
+
+本機可將 `AzureWebJobsStorage` 設為 `UseDevelopmentStorage=true`，並啟動包含 Table 服務的 Azurite。此 API 強制驗證正式 Firebase ID token；設定了 `FIREBASE_AUTH_EMULATOR_HOST` 時會拒絕發出 Speech Token。
+
+前端以 `POST /api/speech/token` 呼叫，帶上 `Authorization: Bearer <Firebase ID token>`，不需傳送本文。`backend/src/azure/speechToken.api.ts` 依序驗證身分、檢查限流，再呼叫 `backend/src/azure/speech.ts` 向 Azure 換取 Token。成功回傳：
+
+```json
+{
+  "token": "<短效 Speech Token>",
+  "region": "eastasia",
+  "expires_at": "<ISO 8601 到期時間>"
+}
+```
+
+Speech Token 的有效期約 10 分鐘，後端從送出換取請求時起算到期時間，保守扣除連線耗時；[Azure Speech 官方說明](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-speech-to-text-short)描述此換取流程。回應包含 `Cache-Control: no-store`，Key 不會回傳。每位使用者每分鐘最多 3 次、每日最多 50 次；全站每分鐘最多 100 次、每日最多 1000 次，使用 UTC 固定時間窗。已驗證但超過個人配額的請求也會計入全站配額。
+
+未登入或 ID token 無效時回傳 `401`；超過頻率限制時回傳 `429` 與 `Retry-After` 秒數；設定、驗證服務、限流儲存體或 Azure 服務異常時回傳 `503`。錯誤本文為 `{ code, message, retryable }`。限流儲存失敗時會停止發出 Token。這些限制控制 Token 發放次數，Speech 用量與預算另由 Azure 管理。
+
+#### 錄音與逐字稿驗收
+
+完成標準：錄音時可以取得語音辨識結果，錄音結束後可以顯示完整逐字稿。
+
+1. 啟動前後端與限流儲存體；本機使用 `UseDevelopmentStorage=true` 時，確認 Azurite 的 Table 服務也已啟動。
+2. 登入後進入模擬面試頁並抽一題。「同步產生逐字稿」預設開啟，按「開始錄音」並允許麥克風權限。
+3. 說兩句以上的話。錄音時應顯示「正在辨識」的暫時文字，確認過的句子會持續累積到「回答文字／逐字稿」。
+4. 說完最後一句後按「停止錄音」，或讓倒數自動結束。畫面會顯示正在等待最後的辨識文字，此時仍會接收最後一句。
+5. 辨識結束後，逐字稿應包含前面各句及最後一句，並可直接校正文字；錄音可以試聽。重新錄音會建立新的回合，清除前次內容。
+
+沒有辨識到文字時會明確提示；辨識中斷或收尾逾時時會顯示錯誤並保留已收到的文字，應先確認內容再繼續。瀏覽器麥克風需透過 localhost 或 HTTPS 使用。取消勾選逐字稿時，只產生本機錄音。
+
+執行 `npm run test:media` 可驗證即時結果、停止後才回來的最後一句、手動與倒數停止後的逐字稿顯示，以及重新錄音與錯誤處理。這些自動測試使用模擬麥克風與 SDK；真實麥克風、登入及瀏覽器權限依上述步驟另行驗收。
 
 ### 4. 啟動前後端
 
@@ -209,12 +250,14 @@ npm run preview
 | --------------------- | ----------------------------------------------------------- |
 | `npm run dev`       | 啟動本機開發伺服器。                                        |
 | `npm run typecheck` | 檢查前端與 Vite 設定檔的 TypeScript 型別。                  |
+| `npm run test:media` | 測試錄音、倒數、Speech SDK 串接及面試頁逐字稿流程；不呼叫 Azure。 |
 | `npm run build`     | 先檢查型別，再產生正式建置檔案至 `dist/`。                |
 | `npm run preview`   | 預覽已建置的 `dist/`，預設網址為 http://127.0.0.1:4173 。 |
 | `npm --prefix backend run typecheck` | 檢查後端 TypeScript 型別，不輸出編譯檔。 |
 | `npm --prefix backend run build` | 編譯後端程式至 `backend/dist/`。 |
 | `npm --prefix backend start` | 先編譯後端，再啟動 Azure Functions。 |
 | `npm --prefix backend run test:bank` | 先編譯，再執行題庫載入、資料格式、引用與發布驗證測試；使用合成測試資料。 |
+| `npm --prefix backend run test:speech` | 先編譯，再測試 Speech 換 Token、Firebase 驗證、限流與錯誤回應；使用模擬服務，不呼叫 Azure。 |
 
 前後端的 `node_modules/` 與 `dist/` 由工具產生，透過安裝或重新建置更新。後端題庫測試使用 `npm --prefix backend run test:bank`；`npm test` 仍是初始化時的占位指令。題庫測試通過不代表正式題庫已完成人工審查。
 
@@ -335,7 +378,7 @@ index.html
 
 功能頁需要呼叫後端時，可透過 `src/services/api.ts` 的 `apiRequest<T>(path, options, token)` 發送請求。API 基底網址由 `src/config/app-config.ts` 讀取 `VITE_API_BASE_URL`。例如 `apiRequest('health')` 會呼叫本機的 `http://localhost:7071/api/health`；不要在 path 再加一次 `/api`。
 
-`token` 參數可傳入 `src/features/auth/auth.ts` 取得的 Firebase ID token，請求工具會加入 Bearer header。後端私人 API 的 token 驗證尚待實作，前端登入不等於後端授權已完成。
+`token` 參數可傳入 `src/features/auth/auth.ts` 取得的 Firebase ID token，請求工具會加入 Bearer header。Speech Token API 已實作後端驗證；其他私人 API 仍需各自加入驗證，前端登入不等於所有後端 API 都已授權。
 
 API 未設定時會拋出 `NOT_CONFIGURED`，不回傳假成功。`T` 是呼叫端型別，正式串接時仍需驗證回應內容。
 
