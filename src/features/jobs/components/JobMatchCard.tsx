@@ -20,7 +20,7 @@ interface JobMatchCardProps {
   job?: InternshipJob
   /** 自訂貼上 JD 時由 AI 萃取出的關鍵技能 */
   extractedSkills?: string[]
-  /** 自訂貼上 JD 時使用者填寫的 104 / Cake 網址 */
+  /** 自訂貼上 JD 時使用者填寫的 104 / Cake 單一職缺網址 */
   customSourceUrl?: string
 }
 
@@ -53,6 +53,40 @@ function formatDeadlineLabel(job: InternshipJob): {
   return { text: '請回原網站確認截止日', isUrgent: false }
 }
 
+function resolvePlatformMeta(
+  explicitPlatform?: InternshipJob['sourcePlatform'],
+  url?: string,
+): { badgeLabel: string | null; badgeVariant: string; buttonLabel: string } {
+  const lowerUrl = (url ?? '').toLowerCase()
+
+  if (explicitPlatform === '104 人力銀行' || lowerUrl.includes('104.com.tw')) {
+    return {
+      badgeLabel: '104 人力銀行',
+      badgeVariant: 'job-card__source-badge--104',
+      buttonLabel: '前往 104 查看此職缺',
+    }
+  }
+  if (explicitPlatform === 'Cake' || lowerUrl.includes('cake.me')) {
+    return {
+      badgeLabel: 'Cake',
+      badgeVariant: 'job-card__source-badge--cake',
+      buttonLabel: '前往 Cake 查看此職缺',
+    }
+  }
+  if (explicitPlatform) {
+    return {
+      badgeLabel: explicitPlatform,
+      badgeVariant: '',
+      buttonLabel: '前往官方招募頁面',
+    }
+  }
+  return {
+    badgeLabel: url ? '外部職缺連結' : null,
+    badgeVariant: '',
+    buttonLabel: '開啟原始職缺頁面',
+  }
+}
+
 export function JobMatchCard({
   evaluation,
   job,
@@ -62,7 +96,10 @@ export function JobMatchCard({
   const levelInfo = LEVEL_META[evaluation.matchLevel]
   const skillsToShow = job ? job.requiredSkills : (extractedSkills ?? [])
   const deadlineInfo = job ? formatDeadlineLabel(job) : null
-  const targetUrl = job?.sourceUrl ?? (customSourceUrl?.trim() || undefined)
+
+  const rawUrl = (job?.sourceUrl ?? customSourceUrl ?? '').trim()
+  const targetUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : undefined
+  const platformMeta = resolvePlatformMeta(job?.sourcePlatform, targetUrl)
 
   return (
     <article
@@ -74,15 +111,11 @@ export function JobMatchCard({
       <header className="job-card__header">
         <div className="job-card__title-group">
           <div className="job-card__company-row">
-            {job?.sourcePlatform && (
+            {platformMeta.badgeLabel && (
               <span
-                className={`job-card__source-badge ${
-                  job.sourcePlatform === '104 人力銀行'
-                    ? 'job-card__source-badge--104'
-                    : ''
-                }`}
+                className={`job-card__source-badge ${platformMeta.badgeVariant}`}
               >
-                {job.sourcePlatform}
+                {platformMeta.badgeLabel}
               </span>
             )}
             <p className="job-card__company">
@@ -120,7 +153,9 @@ export function JobMatchCard({
           {deadlineInfo && (
             <span
               className={
-                deadlineInfo.isUrgent ? 'job-card__deadline--urgent' : 'job-card__deadline'
+                deadlineInfo.isUrgent
+                  ? 'job-card__deadline--urgent'
+                  : 'job-card__deadline'
               }
             >
               <CalendarClock size={14} aria-hidden="true" />
@@ -211,7 +246,7 @@ export function JobMatchCard({
           </div>
         )}
 
-        {/* 履歷微調建議 ＋ 外部投遞連結 */}
+        {/* 履歷微調建議 ＋ 單一職缺直達連結 */}
         <div className="job-card__footer">
           <div className="job-card__tip">
             <Sparkles size={15} aria-hidden="true" />
@@ -228,11 +263,7 @@ export function JobMatchCard({
               rel="noopener noreferrer"
               className="job-card__link-btn"
             >
-              <span>
-                {job?.sourcePlatform === '104 人力銀行'
-                  ? '前往 104 搜尋／查看職缺'
-                  : '前往職缺官方頁面'}
-              </span>
+              <span>{platformMeta.buttonLabel}</span>
               <ExternalLink size={15} aria-hidden="true" />
             </a>
           )}
