@@ -17,6 +17,7 @@ import { PageHeading } from '../../shared/PageHeading'
 import { FeaturePlaceholder } from '../../shared/FeaturePlaceholder'
 import { ApiError } from '../../services/api'
 import { useAuth } from '../auth/AuthProvider'
+import { saveExplorationHistory } from '../history/services/historyApi'
 import { QuestionCard } from './components/QuestionCard'
 import { DIMENSIONS, EXTRA_QUESTIONS, QUESTIONS } from './data/questions'
 import { analyzeExploreAnswers } from './services/exploreApi'
@@ -76,10 +77,18 @@ function ReportTags({
 // F1 owner: teammate. Keep feature-specific components and services in this folder.
 export function ExplorePage() {
   const navigate = useNavigate()
-  const { status: authStatus, requestSignIn } = useAuth()
-  const [state, setState] = useState<ExploreState>(loadExploreState)
+  const { status: authStatus, user, requestSignIn } = useAuth()
+  const currentUid = user?.uid ?? null
+  const [state, setState] = useState<ExploreState>(() =>
+    authStatus === 'loading' ? createInitialState() : loadExploreState(currentUid),
+  )
   const [analysisError, setAnalysisError] = useState<AnalysisError | null>(null)
   const analyzingRef = useRef(false)
+  const prevAuthRef = useRef<{ status: typeof authStatus; uid: string | null }>({
+    status: authStatus,
+    uid: currentUid,
+  })
+  const skipNextSaveRef = useRef(authStatus === 'loading')
 
   const { stage, step, activeQuestionIds, answers, analysisResult, editing } =
     state
@@ -99,10 +108,48 @@ export function ExplorePage() {
     [activeQuestionIds],
   )
 
-  // 每次狀態改變都同步到 localStorage，防止重新整理遺失（讀寫與驗證集中在 exploreStorage）
+  // 登入狀態或帳號變更時切換至對應帳號的暫存狀態；僅在「未登入作答中→登入」時保留草稿
   useEffect(() => {
-    saveExploreState(state)
-  }, [state])
+    const prev = prevAuthRef.current
+    prevAuthRef.current = { status: authStatus, uid: currentUid }
+
+    if (authStatus === 'loading') return
+    if (prev.status !== 'loading' && prev.uid === currentUid) return
+
+    const isGuestToSignedIn =
+      prev.status === 'unauthenticated' &&
+      prev.uid === null &&
+      currentUid !== null
+
+    if (isGuestToSignedIn) {
+      setState((current) => {
+        const hasUnsavedDraft =
+          Object.keys(current.answers).length > 0 && !current.analysisResult
+        if (hasUnsavedDraft) {
+          saveExploreState(current, currentUid)
+          clearExploreState(null)
+          return current
+        }
+        skipNextSaveRef.current = true
+        return loadExploreState(currentUid)
+      })
+      return
+    }
+
+    skipNextSaveRef.current = true
+    setAnalysisError(null)
+    setState(loadExploreState(currentUid))
+  }, [authStatus, currentUid])
+
+  // 每次狀態改變都同步到該帳號專屬的 localStorage，防止重新整理遺失
+  useEffect(() => {
+    if (authStatus === 'loading') return
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false
+      return
+    }
+    saveExploreState(state, currentUid)
+  }, [state, authStatus, currentUid])
 
   const question = activeQuestions[step]
 
@@ -116,6 +163,11 @@ export function ExplorePage() {
     setState((prev) => ({ ...prev, stage: 'analyzing', editing: null }))
     try {
       const result = await analyzeExploreAnswers(targetQuestions, targetAnswers)
+      if (currentUid) {
+        void saveExplorationHistory(currentUid, result).catch(() => {
+          // 歷程雲端同步失敗不阻斷當下報告顯示；重新整理後仍會保留本機暫存
+        })
+      }
       setState((prev) => ({ ...prev, stage: 'summary', analysisResult: result }))
     } catch (error) {
       setAnalysisError(toAnalysisError(error))
@@ -184,7 +236,7 @@ export function ExplorePage() {
   }
 
   const handleRestart = () => {
-    clearExploreState()
+    clearExploreState(currentUid)
     setAnalysisError(null)
     setState(createInitialState())
   }

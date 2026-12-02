@@ -296,3 +296,38 @@
     gap: 0.5rem;
   }
 }
+
+/* 卡片右上角：收藏按鈕與分數徽章並排 */
+.job-card__header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.job-card__fav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.job-card__fav-btn:hover {
+  border-color: #f59e0b;
+  color: #b45309;
+  background: #fffbeb;
+}
+
+.job-card__fav-btn--active {
+  border-color: #f59e0b;
+  background: #fef3c7;
+  color: #b45309;
+}
