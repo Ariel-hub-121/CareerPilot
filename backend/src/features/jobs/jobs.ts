@@ -305,7 +305,7 @@ export async function matchJobsWithAi(
           schema: JOBS_BATCH_RESPONSE_SCHEMA,
         },
       },
-      max_output_tokens: 4096,
+      max_output_tokens: 8000,
       store: false,
     })
   } catch {
@@ -395,7 +395,7 @@ export async function analyzeCustomJdWithAi(
           schema: CUSTOM_JD_RESPONSE_SCHEMA,
         },
       },
-      max_output_tokens: 2048,
+      max_output_tokens: 6000,
       store: false,
     })
   } catch {

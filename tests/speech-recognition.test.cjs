@@ -145,11 +145,22 @@ test('continuous phrases sharing a request ID all reach the transcript; only the
   await stopping
   assert.equal(render().text, '第一句。\n第二句。\n第二句。\n停止時的最後一句。')
   assert.equal(render().status, 'done')
+  // 3 + 3 + 3 + 8 = 17 spoken chars over 4 segments * 1s = 4s -> 255 chars/min
+  assert.equal(render().speechRateCharsPerMinute, 255)
   await render().prepare(microphone(), new AbortController().signal)
+  assert.equal(render().speechRateCharsPerMinute, null)
   recognizer.final('shared-request', '舊回合的遲到文字。', undefined, 80_000_000)
   assert.equal(render().text, '')
-  service.recognizers[1].final('shared-request', '新回合的第一句。', undefined, 0)
+  assert.equal(render().speechRateCharsPerMinute, null)
+  service.recognizers[1].final('shared-request', '新回合的第一句。', undefined, 0, 20_000_000)
   assert.equal(render().text, '新回合的第一句。')
+  // 7 spoken chars over 2s -> 210 chars/min
+  assert.equal(render().speechRateCharsPerMinute, 210)
+  await render().prepare(microphone(), new AbortController().signal)
+  service.recognizers[2].final('zero-dur', '……！？', undefined, 0, 10_000_000)
+  assert.equal(render().speechRateCharsPerMinute, null, 'punctuation-only segment stays unmeasured')
+  service.recognizers[2].final('bad-dur', '無效時長。', undefined, 10_000_000, 0)
+  assert.equal(render().speechRateCharsPerMinute, null, 'zero duration stays unmeasured')
   h.unmount()
 })
 
@@ -333,7 +344,8 @@ test('interview page defaults to live transcription and displays the complete ed
     assert.equal(actualFeedback.feedback, null, 'demo feedback must not be attached to the real answer')
     assert.equal(actualFeedback.speechMetrics.attempt_id, actualFeedback.transcript.attempt_id)
     assert.equal(actualFeedback.speechMetrics.duration_seconds, timed ? 120 : 0)
-    assert.equal(actualFeedback.speechMetrics.speech_rate_chars_per_minute, null)
+    // 6 + 6 spoken chars across two 1s segments -> 360 chars/min (unaffected by later manual edits)
+    assert.equal(actualFeedback.speechMetrics.speech_rate_chars_per_minute, 360)
     h.unmount()
   }
 })

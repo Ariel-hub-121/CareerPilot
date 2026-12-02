@@ -131,7 +131,7 @@ export function FeedbackPanel({
           <div><dt>實際回答時長</dt><dd>{measuredValue(metrics?.duration_seconds, '秒')}</dd></div>
           <div><dt>語速</dt><dd>{measuredValue(metrics?.speech_rate_chars_per_minute, '字／分鐘')}</dd></div>
         </dl>
-        <p className="feedback-caption">回答時長採錄音起訖時間，包含停頓；未量測的項目顯示「未量測」。文字作答不推估語速或時長。</p>
+        <p className="feedback-caption">回答時長採錄音起訖時間（含停頓）；語速依語音辨識有效字數與發聲時長計算，未量測的項目顯示「未量測」。文字作答不推估語速或時長。</p>
       </section>
     </section>
   )

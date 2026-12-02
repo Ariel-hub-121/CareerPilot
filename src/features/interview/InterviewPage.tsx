@@ -194,6 +194,7 @@ export function InterviewPage() {
       setResult(next)
       setSelectedType(next.type.type_id)
       recorder.reset()
+      speech.reset()
       countdown.reset()
       editor.reset()
     } catch (error) {
@@ -223,6 +224,7 @@ export function InterviewPage() {
     if (drawing.current || recorder.isActive() || mediaBusy || !canLeaveAnswer()) return
 
     recorder.reset()
+    speech.reset()
     countdown.reset()
     setAnsweredIds([])
     setResult(null)
@@ -524,7 +526,7 @@ export function InterviewPage() {
         speechMetrics={recorder.recording ? {
           attempt_id: recorder.recording.attemptId,
           duration_seconds: recorder.recording.durationSeconds,
-          speech_rate_chars_per_minute: null,
+          speech_rate_chars_per_minute: speech.speechRateCharsPerMinute,
         } : null} />
 
       <details className="feedback-demo">

@@ -12,7 +12,7 @@ export interface SpeechSession {
 interface SpeechCallbacks {
   onPartial: (text: string) => void
   /** 一個音訊片段的識別鍵，不能只用可能跨句共用的 SDK resultId。 */
-  onFinal: (segmentKey: string, text: string) => void
+  onFinal: (segmentKey: string, text: string, durationTicks: number) => void
   onFailure: (message: string) => void
 }
 
@@ -93,7 +93,7 @@ export async function startSpeechRecognition(
         const { resultId, offset, duration } = event.result
         const segmentKey = JSON.stringify([resultId, offset, duration])
         callbacks.onPartial('')
-        callbacks.onFinal(segmentKey, event.result.text.trim())
+        callbacks.onFinal(segmentKey, event.result.text.trim(), duration)
       }
     }
     recognizer.canceled = (_sender, event) => {
