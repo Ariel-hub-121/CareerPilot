@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
@@ -6,12 +6,16 @@ import {
   Compass,
   FileSearch,
   Loader2,
+  LogIn,
   RefreshCw,
   ShieldAlert,
   Sparkles,
 } from 'lucide-react'
+import { appConfig } from '../../config/app-config'
+import { ApiError } from '../../services/api'
 import { PageHeading } from '../../shared/PageHeading'
 import type { AnalysisMode } from '../../types/domain'
+import { useAuth } from '../auth/AuthProvider'
 import { JobMatchCard } from './components/JobMatchCard'
 import { CURATED_INTERNSHIP_JOBS, JOB_CATEGORIES } from './data/jobs'
 import {
@@ -24,8 +28,8 @@ import type {
   JobCategory,
   JobMatchEvaluation,
 } from './types'
-import './JobsPage.css'
 import { filterActivePostings } from './utils/deadline'
+import './JobsPage.css'
 
 type ActiveTab = 'curated' | 'custom'
 
@@ -41,6 +45,12 @@ const SAMPLE_104_JD = `【職缺名稱】AI 產品與數據分析實習生
 - 良好的跨團隊溝通與邏輯拆解能力（無需陌生電話開發或純行政打雜）。`
 
 export function JobsPage() {
+  const { status: authStatus, user, pendingAction, requestSignIn } = useAuth()
+  const needsAuth = Boolean(appConfig.apiBaseUrl)
+  const isSigningIn = pendingAction === 'sign-in'
+  const batchRequestIdRef = useRef(0)
+  const customRequestIdRef = useRef(0)
+
   const [profileState, setProfileState] = useState(() =>
     loadUserExploreProfile(),
   )
@@ -52,48 +62,91 @@ export function JobsPage() {
   const [batchMode, setBatchMode] = useState<AnalysisMode | null>(null)
   const [isLoadingBatch, setIsLoadingBatch] = useState<boolean>(true)
   const [batchError, setBatchError] = useState<string | null>(null)
+  const [batchNeedsSignIn, setBatchNeedsSignIn] = useState<boolean>(false)
 
   // 軌道 B：貼上外部 104 / Cake 職缺健檢狀態
   const [customJdText, setCustomJdText] = useState<string>('')
-  const [customJdUrl, setCustomJdUrl] = useState<string>('')   // ◀ 新增這一行
+  const [customJdUrl, setCustomJdUrl] = useState<string>('')
   const [isAnalyzingJd, setIsAnalyzingJd] = useState<boolean>(false)
   const [customJdError, setCustomJdError] = useState<string | null>(null)
+  const [customJdNeedsSignIn, setCustomJdNeedsSignIn] = useState<boolean>(false)
   const [customJdResult, setCustomJdResult] =
     useState<CustomJdAnalysisResult | null>(null)
 
-  
   const activeCuratedJobs = useMemo(
     () => filterActivePostings(CURATED_INTERNSHIP_JOBS),
     [],
   )
-  
+
   const runBatchMatch = useCallback(async () => {
+    const requestId = ++batchRequestIdRef.current
     const latest = loadUserExploreProfile()
     setProfileState(latest)
     setIsLoadingBatch(true)
     setBatchError(null)
+    setBatchNeedsSignIn(false)
 
     try {
-      const result = await matchCuratedJobs(
-        latest.profile,
-        activeCuratedJobs,
-      )
+      const result = await matchCuratedJobs(latest.profile, activeCuratedJobs)
+      if (batchRequestIdRef.current !== requestId) return
       setEvaluations(result.evaluations)
       setBatchMode(result.analysisMode)
     } catch (error) {
-      setBatchError(
-        error instanceof Error
-          ? `職缺媒合連線失敗（${error.message}），請確認後端伺服器是否已啟動。`
-          : '職缺媒合連線失敗，請稍後再試。',
-      )
+      if (batchRequestIdRef.current !== requestId) return
+      if (error instanceof ApiError && error.code === 'AUTH_REQUIRED') {
+        setBatchNeedsSignIn(true)
+        setBatchError(error.message)
+      } else if (
+        error instanceof ApiError &&
+        error.code === 'JOBS_AUTH_UNAVAILABLE'
+      ) {
+        setBatchError(
+          '後端登入驗證服務暫時無法使用，請聯絡系統管理者確認 Firebase 設定後再試。',
+        )
+      } else {
+        setBatchError(
+          error instanceof Error
+            ? `職缺媒合連線失敗（${error.message}），請稍後再試。`
+            : '職缺媒合連線失敗，請稍後再試。',
+        )
+      }
     } finally {
-      setIsLoadingBatch(false)
+      if (batchRequestIdRef.current === requestId) {
+        setIsLoadingBatch(false)
+      }
     }
   }, [activeCuratedJobs])
 
+  // 登入狀態或帳號變更時清理上一位使用者的私人分析快取，並避免過期非同步回傳覆寫畫面
   useEffect(() => {
+    batchRequestIdRef.current += 1
+    customRequestIdRef.current += 1
+    setCustomJdResult(null)
+    setCustomJdError(null)
+    setCustomJdNeedsSignIn(false)
+    setIsAnalyzingJd(false)
+
+    if (needsAuth) {
+      if (authStatus === 'loading') {
+        setIsLoadingBatch(true)
+        return
+      }
+      if (authStatus !== 'authenticated') {
+        setEvaluations([])
+        setBatchMode(null)
+        setIsLoadingBatch(false)
+        setBatchError(null)
+        setBatchNeedsSignIn(false)
+        return
+      }
+    }
     void runBatchMatch()
-  }, [runBatchMatch])
+
+    return () => {
+      batchRequestIdRef.current += 1
+      customRequestIdRef.current += 1
+    }
+  }, [authStatus, user?.uid, needsAuth, runBatchMatch])
 
   const jobMap = useMemo(
     () => new Map(activeCuratedJobs.map((job) => [job.id, job])),
@@ -112,23 +165,49 @@ export function JobsPage() {
     const trimmed = customJdText.trim()
     if (!trimmed) return
 
+    if (needsAuth && authStatus === 'unauthenticated') {
+      requestSignIn()
+      return
+    }
+
+    const requestId = ++customRequestIdRef.current
     setIsAnalyzingJd(true)
     setCustomJdError(null)
+    setCustomJdNeedsSignIn(false)
     try {
       const result = await analyzeCustomJd(profileState.profile, trimmed)
+      if (customRequestIdRef.current !== requestId) return
       setCustomJdResult(result)
     } catch (error) {
-      setCustomJdError(
-        error instanceof Error
-          ? `職缺健檢失敗（${error.message}），請確認後端是否正常運作。`
-          : '職缺健檢失敗，請稍後再試。',
-      )
+      if (customRequestIdRef.current !== requestId) return
+      if (error instanceof ApiError && error.code === 'AUTH_REQUIRED') {
+        setCustomJdNeedsSignIn(true)
+        setCustomJdError(error.message)
+      } else if (
+        error instanceof ApiError &&
+        error.code === 'JOBS_AUTH_UNAVAILABLE'
+      ) {
+        setCustomJdError(
+          '後端登入驗證服務暫時無法使用，請聯絡系統管理者確認 Firebase 設定後再試。',
+        )
+      } else {
+        setCustomJdError(
+          error instanceof Error
+            ? `職缺健檢失敗（${error.message}），請稍後再試。`
+            : '職缺健檢失敗，請稍後再試。',
+        )
+      }
     } finally {
-      setIsAnalyzingJd(false)
+      if (customRequestIdRef.current === requestId) {
+        setIsAnalyzingJd(false)
+      }
     }
   }
 
   const { profile, isFromExplore } = profileState
+  const isWaitingForAuth = needsAuth && authStatus === 'loading'
+  const isAuthBlocked = needsAuth && authStatus === 'unauthenticated'
+  const isAuthUnconfigured = needsAuth && authStatus === 'unconfigured'
 
   return (
     <div className="jobs-page">
@@ -158,7 +237,7 @@ export function JobsPage() {
             <button
               type="button"
               className="jobs-btn jobs-btn--ghost"
-              disabled={isLoadingBatch}
+              disabled={isLoadingBatch || isWaitingForAuth || isAuthBlocked || isAuthUnconfigured}
               onClick={() => void runBatchMatch()}
             >
               <RefreshCw
@@ -262,44 +341,101 @@ export function JobsPage() {
             )}
           </div>
 
-          {isLoadingBatch && (
+          {isWaitingForAuth && (
             <div className="jobs-state-box" aria-live="polite">
               <Loader2 size={32} className="jobs-spin" />
-              <h3>AI 正在比對 10 筆精選實習與你的排雷條件...</h3>
-              <p>正在計算技能契合度並掃描是否隱藏純行政打雜任務。</p>
+              <h3>正在確認登入狀態...</h3>
+              <p>確認完成後將自動載入你的專屬職缺媒合結果。</p>
             </div>
           )}
 
-          {!isLoadingBatch && batchError && (
+          {isAuthUnconfigured && (
             <div className="jobs-state-box jobs-state-box--error" role="alert">
               <AlertCircle size={32} />
-              <h3>媒合分析暫時無法完成</h3>
-              <p>{batchError}</p>
+              <h3>登入服務尚未設定</h3>
+              <p>
+                登入服務尚未完成設定，目前無法進行 AI 職缺媒合；請聯絡專案管理者完成 Firebase 設定後再試。
+              </p>
+            </div>
+          )}
+
+          {isAuthBlocked && (
+            <div className="jobs-state-box">
+              <LogIn size={32} />
+              <h3>請先登入後查看 AI 職缺媒合分析</h3>
+              <p>
+                登入 Google 帳號後，系統會依據你的探索畫像與排雷條件自動評估每份實習的適配度。
+              </p>
               <button
                 type="button"
                 className="jobs-btn jobs-btn--primary"
-                onClick={() => void runBatchMatch()}
+                disabled={isSigningIn}
+                onClick={requestSignIn}
               >
-                重新嘗試
+                <LogIn size={16} />
+                {isSigningIn ? '登入視窗開啟中...' : '使用 Google 帳號登入'}
               </button>
             </div>
           )}
 
-          {!isLoadingBatch && !batchError && (
-            <div className="jobs-list">
-              {filteredEvaluations.length === 0 ? (
-                <p className="jobs-empty">此領域目前沒有符合的實習職缺。</p>
-              ) : (
-                filteredEvaluations.map((ev) => (
-                  <JobMatchCard
-                    key={ev.jobId}
-                    evaluation={ev}
-                    job={jobMap.get(ev.jobId)}
-                  />
-                ))
-              )}
+          {!isWaitingForAuth && !isAuthUnconfigured && !isAuthBlocked && isLoadingBatch && (
+            <div className="jobs-state-box" aria-live="polite">
+              <Loader2 size={32} className="jobs-spin" />
+              <h3>AI 正在比對精選實習與你的排雷條件...</h3>
+              <p>正在計算技能契合度並掃描是否隱藏純行政打雜任務。</p>
             </div>
           )}
+
+          {!isWaitingForAuth &&
+            !isAuthUnconfigured &&
+            !isAuthBlocked &&
+            !isLoadingBatch &&
+            batchError && (
+              <div className="jobs-state-box jobs-state-box--error" role="alert">
+                <AlertCircle size={32} />
+                <h3>媒合分析暫時無法完成</h3>
+                <p>{batchError}</p>
+                {batchNeedsSignIn ? (
+                  <button
+                    type="button"
+                    className="jobs-btn jobs-btn--primary"
+                    disabled={isSigningIn}
+                    onClick={requestSignIn}
+                  >
+                    <LogIn size={16} />
+                    {isSigningIn ? '登入視窗開啟中...' : '重新登入 Google'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="jobs-btn jobs-btn--primary"
+                    onClick={() => void runBatchMatch()}
+                  >
+                    重新嘗試
+                  </button>
+                )}
+              </div>
+            )}
+
+          {!isWaitingForAuth &&
+            !isAuthUnconfigured &&
+            !isAuthBlocked &&
+            !isLoadingBatch &&
+            !batchError && (
+              <div className="jobs-list">
+                {filteredEvaluations.length === 0 ? (
+                  <p className="jobs-empty">此領域目前沒有符合的實習職缺。</p>
+                ) : (
+                  filteredEvaluations.map((ev) => (
+                    <JobMatchCard
+                      key={ev.jobId}
+                      evaluation={ev}
+                      job={jobMap.get(ev.jobId)}
+                    />
+                  ))
+                )}
+              </div>
+            )}
         </section>
       )}
 
@@ -319,23 +455,20 @@ export function JobsPage() {
                 className="jobs-btn jobs-btn--ghost"
                 onClick={() => {
                   setCustomJdText(SAMPLE_104_JD)
-                  setCustomJdUrl(
-                    'https://www.104.com.tw/jobs/search/?keyword=AI%20%E7%94%A2%E5%93%81%20%E5%AF%A6%E7%BF%92',
-                  )
+                  setCustomJdUrl('')
                 }}
               >
                 填入範例職缺測試
               </button>
             </div>
 
-            {/* ◀ 在這裡插入網址輸入框 */}
-          <input
-            type="url"
-            className="jobs-custom__url-input"
-            value={customJdUrl}
-            onChange={(e) => setCustomJdUrl(e.target.value)}
-            placeholder="（選填）貼上 104 或 Cake 職缺網址，例如 https://www.104.com.tw/job/..."
-          />
+            <input
+              type="url"
+              className="jobs-custom__url-input"
+              value={customJdUrl}
+              onChange={(e) => setCustomJdUrl(e.target.value)}
+              placeholder="（選填）貼上 104 或 Cake 單一職缺網址，例如 https://www.104.com.tw/job/..."
+            />
 
             <textarea
               className="jobs-custom__textarea"
@@ -349,35 +482,72 @@ export function JobsPage() {
               <span className="jobs-custom__hint">
                 已輸入 {customJdText.trim().length} 字
               </span>
-              <button
-                type="button"
-                className="jobs-btn jobs-btn--primary"
-                disabled={isAnalyzingJd || customJdText.trim().length < 15}
-                onClick={() => void handleAnalyzeCustomJd()}
-              >
-                {isAnalyzingJd ? (
-                  <>
-                    <Loader2 size={18} className="jobs-spin" />
-                    AI 正在進行職缺健檢...
-                  </>
-                ) : (
-                  <>
-                    <FileSearch size={18} />
-                    開始 AI 適配度與排雷健檢
-                  </>
-                )}
-              </button>
+              {isAuthBlocked ? (
+                <button
+                  type="button"
+                  className="jobs-btn jobs-btn--primary"
+                  disabled={isSigningIn}
+                  onClick={requestSignIn}
+                >
+                  <LogIn size={18} />
+                  {isSigningIn ? '登入視窗開啟中...' : '先登入 Google 以啟用 AI 健檢'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="jobs-btn jobs-btn--primary"
+                  disabled={
+                    isAnalyzingJd ||
+                    isWaitingForAuth ||
+                    isAuthUnconfigured ||
+                    customJdText.trim().length < 15
+                  }
+                  onClick={() => void handleAnalyzeCustomJd()}
+                >
+                  {isAnalyzingJd ? (
+                    <>
+                      <Loader2 size={18} className="jobs-spin" />
+                      AI 正在進行職缺健檢...
+                    </>
+                  ) : (
+                    <>
+                      <FileSearch size={18} />
+                      開始 AI 適配度與排雷健檢
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           </div>
+
+          {isAuthUnconfigured && (
+            <div className="jobs-state-box jobs-state-box--error" role="alert">
+              <AlertCircle size={28} />
+              <p>
+                登入服務尚未完成設定，目前無法進行 AI 職缺健檢；請聯絡專案管理者完成 Firebase 設定後再試。
+              </p>
+            </div>
+          )}
 
           {customJdError && (
             <div className="jobs-state-box jobs-state-box--error" role="alert">
               <AlertCircle size={28} />
               <p>{customJdError}</p>
+              {customJdNeedsSignIn && (
+                <button
+                  type="button"
+                  className="jobs-btn jobs-btn--primary"
+                  disabled={isSigningIn}
+                  onClick={requestSignIn}
+                >
+                  <LogIn size={16} />
+                  {isSigningIn ? '登入視窗開啟中...' : '重新登入 Google'}
+                </button>
+              )}
             </div>
           )}
 
-          {customJdResult && !isAnalyzingJd && (
+          {!isAuthBlocked && !isAuthUnconfigured && customJdResult && !isAnalyzingJd && (
             <div className="jobs-custom__result">
               <div className="jobs-custom__result-head">
                 <h3>職缺健檢診斷報告</h3>
@@ -388,9 +558,9 @@ export function JobsPage() {
                 </span>
               </div>
               <JobMatchCard
-              evaluation={customJdResult.evaluation}
-              extractedSkills={customJdResult.extractedSkills}
-              customSourceUrl={customJdUrl}
+                evaluation={customJdResult.evaluation}
+                extractedSkills={customJdResult.extractedSkills}
+                customSourceUrl={customJdUrl}
               />
             </div>
           )}
