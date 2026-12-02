@@ -1,3 +1,5 @@
+import { auth } from '../../auth/auth'
+import { saveExplorationToHistory } from '../../history/services/historyStorage'
 import { CORE_QUESTIONS, QUESTIONS } from '../data/questions'
 import type {
   ExploreAnalysisResult,
@@ -11,12 +13,6 @@ import {
   parseAnswer,
   parseAnswers,
 } from './exploreSchema'
-
-/**
- * F1 作答進度的本機暫存。
- * 之後接 Firebase 時，只需要改這個檔案（例如 key 加上 uid、改存 Firestore），
- * ExplorePage 不用動。
- */
 
 const STORAGE_KEY = 'ncu_intern_explore_state_v2'
 /** 舊版資料格式沒有驗證、也沒有備份欄位，無法安全沿用，讀取時一併清除 */
@@ -119,6 +115,10 @@ export function saveExploreState(state: ExploreState): void {
       STORAGE_KEY,
       JSON.stringify({ schemaVersion: SCHEMA_VERSION, ...state }),
     )
+    const uid = auth.currentUser?.uid
+    if (uid && state.analysisResult) {
+      saveExplorationToHistory(uid, state.analysisResult)
+    }
   } catch {
     // 忽略無痕模式或儲存空間限制錯誤
   }
@@ -135,4 +135,15 @@ export function clearExploreState(): void {
 /** 給 F2 使用：讀取目前已完成的分析結果，沒有（或尚未完成）時回傳 null */
 export function loadSavedAnalysis(): ExploreAnalysisResult | null {
   return loadExploreState().analysisResult
+}
+
+/** 若使用者先完成 F1 探索才登入，登入後可呼叫此函式將目前報告同步寫入該帳號歷程 */
+export function syncSavedExploreToUserHistory(
+  uid: string | null | undefined,
+): void {
+  if (!uid?.trim()) return
+  const currentResult = loadSavedAnalysis()
+  if (currentResult) {
+    saveExplorationToHistory(uid, currentResult)
+  }
 }

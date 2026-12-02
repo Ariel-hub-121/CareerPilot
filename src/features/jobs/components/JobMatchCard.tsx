@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import {
   AlertOctagon,
   AlertTriangle,
+  Bookmark,
   Briefcase,
   CalendarClock,
   CheckCircle2,
@@ -10,6 +12,12 @@ import {
   MapPin,
   Sparkles,
 } from 'lucide-react'
+import { useAuth } from '../../auth/AuthProvider'
+import {
+  HISTORY_UPDATED_EVENT,
+  isJobFavorited,
+  toggleFavoriteJob,
+} from '../../history/services/historyStorage'
 import type { InternshipJob, JobMatchEvaluation } from '../types'
 import { getPostingStatus } from '../utils/deadline'
 import './JobMatchCard.css'
@@ -93,6 +101,7 @@ export function JobMatchCard({
   extractedSkills,
   customSourceUrl,
 }: JobMatchCardProps) {
+  const { user, requestSignIn } = useAuth()
   const levelInfo = LEVEL_META[evaluation.matchLevel]
   const skillsToShow = job ? job.requiredSkills : (extractedSkills ?? [])
   const deadlineInfo = job ? formatDeadlineLabel(job) : null
@@ -101,13 +110,51 @@ export function JobMatchCard({
   const targetUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : undefined
   const platformMeta = resolvePlatformMeta(job?.sourcePlatform, targetUrl)
 
+  const favoriteJobId =
+    job?.id ?? `custom_${evaluation.companyName}_${evaluation.jobTitle}`
+
+  const [isFavorited, setIsFavorited] = useState<boolean>(() =>
+    isJobFavorited(user?.uid, favoriteJobId),
+  )
+
+  useEffect(() => {
+    setIsFavorited(isJobFavorited(user?.uid, favoriteJobId))
+
+    const handleHistoryUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ uid?: string }>).detail
+      if (!detail?.uid || detail.uid === user?.uid) {
+        setIsFavorited(isJobFavorited(user?.uid, favoriteJobId))
+      }
+    }
+
+    window.addEventListener(HISTORY_UPDATED_EVENT, handleHistoryUpdate)
+    return () => {
+      window.removeEventListener(HISTORY_UPDATED_EVENT, handleHistoryUpdate)
+    }
+  }, [user?.uid, favoriteJobId])
+
+  const handleToggleFavorite = () => {
+    if (!user?.uid) {
+      requestSignIn()
+      return
+    }
+    const nextState = toggleFavoriteJob(user.uid, {
+      jobId: favoriteJobId,
+      evaluation: { ...evaluation, jobId: favoriteJobId },
+      job,
+      extractedSkills,
+      customSourceUrl: targetUrl,
+    })
+    setIsFavorited(nextState)
+  }
+
   return (
     <article
       className={`job-card ${
         evaluation.dealBreakerAlerts.length > 0 ? 'job-card--has-alert' : ''
       }`}
     >
-      {/* 卡片頂部：來源標籤、公司、職稱與適配分數 */}
+      {/* 卡片頂部：來源標籤、公司、職稱、收藏按鈕與適配分數 */}
       <header className="job-card__header">
         <div className="job-card__title-group">
           <div className="job-card__company-row">
@@ -129,9 +176,28 @@ export function JobMatchCard({
           <h3 className="job-card__title">{evaluation.jobTitle}</h3>
         </div>
 
-        <div className={`job-card__badge ${levelInfo.className}`}>
-          <span className="job-card__score">{evaluation.matchScore}%</span>
-          <span className="job-card__level">{levelInfo.label}</span>
+        <div className="job-card__header-right">
+          <button
+            type="button"
+            className={`job-card__fav-btn ${
+              isFavorited ? 'job-card__fav-btn--active' : ''
+            }`}
+            onClick={handleToggleFavorite}
+            aria-pressed={isFavorited}
+            title={isFavorited ? '取消收藏此職缺' : '收藏此職缺到我的歷程'}
+          >
+            <Bookmark
+              size={15}
+              fill={isFavorited ? 'currentColor' : 'none'}
+              aria-hidden="true"
+            />
+            <span>{isFavorited ? '已收藏' : '收藏'}</span>
+          </button>
+
+          <div className={`job-card__badge ${levelInfo.className}`}>
+            <span className="job-card__score">{evaluation.matchScore}%</span>
+            <span className="job-card__level">{levelInfo.label}</span>
+          </div>
         </div>
       </header>
 
