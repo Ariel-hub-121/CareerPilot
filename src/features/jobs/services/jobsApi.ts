@@ -171,10 +171,13 @@ export async function matchCuratedJobs(
   profile: UserExploreProfile,
   jobs: InternshipJob[] = CURATED_INTERNSHIP_JOBS,
   token?: string,
+  signal?: AbortSignal,
 ): Promise<JobMatchBatchResult> {
+  signal?.throwIfAborted()
+
   if (!appConfig.apiBaseUrl) {
     if (isDemoFallbackAllowed()) {
-      return generateFallbackBatchMatch(profile, jobs)
+      return generateFallbackBatchMatch(profile, jobs, signal)
     }
     throw new ApiError({
       code: 'NOT_CONFIGURED',
@@ -184,6 +187,7 @@ export async function matchCuratedJobs(
   }
 
   const idToken = await resolveIdToken(token)
+  signal?.throwIfAborted()
 
   // 配合團隊約定：VITE_API_BASE_URL 已包含 /api（例如 http://localhost:7071/api）
   const data = await apiRequest<unknown>(
@@ -192,6 +196,7 @@ export async function matchCuratedJobs(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile, jobs }),
+      signal,
     },
     idToken,
   )
@@ -240,10 +245,13 @@ export async function analyzeCustomJd(
   profile: UserExploreProfile,
   rawJdText: string,
   token?: string,
+  signal?: AbortSignal,
 ): Promise<CustomJdAnalysisResult> {
+  signal?.throwIfAborted()
+
   if (!appConfig.apiBaseUrl) {
     if (isDemoFallbackAllowed()) {
-      return generateFallbackCustomJd(profile, rawJdText)
+      return generateFallbackCustomJd(profile, rawJdText, signal)
     }
     throw new ApiError({
       code: 'NOT_CONFIGURED',
@@ -253,6 +261,7 @@ export async function analyzeCustomJd(
   }
 
   const idToken = await resolveIdToken(token)
+  signal?.throwIfAborted()
 
   // 配合團隊約定：VITE_API_BASE_URL 已包含 /api（例如 http://localhost:7071/api）
   const data = await apiRequest<unknown>(
@@ -261,6 +270,7 @@ export async function analyzeCustomJd(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile, rawJdText }),
+      signal,
     },
     idToken,
   )
@@ -312,11 +322,31 @@ const TRAP_KEYWORDS: Array<{ pattern: RegExp; warning: string }> = [
   },
 ]
 
+function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(
+      signal.reason ?? new DOMException('請求已取消。', 'AbortError'),
+    )
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(signal?.reason ?? new DOMException('請求已取消。', 'AbortError'))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 async function generateFallbackBatchMatch(
   profile: UserExploreProfile,
   jobs: InternshipJob[],
+  signal?: AbortSignal,
 ): Promise<JobMatchBatchResult> {
-  await new Promise((resolve) => setTimeout(resolve, 600))
+  await waitWithAbort(600, signal)
 
   const userSkillsLower = profile.hardSkills.map((s) => s.toLowerCase())
   const userRolesLower = profile.recommendedRoles.map((r) => r.toLowerCase())
@@ -389,8 +419,9 @@ async function generateFallbackBatchMatch(
 async function generateFallbackCustomJd(
   profile: UserExploreProfile,
   rawJdText: string,
+  signal?: AbortSignal,
 ): Promise<CustomJdAnalysisResult> {
-  await new Promise((resolve) => setTimeout(resolve, 900))
+  await waitWithAbort(900, signal)
 
   const knownKeywords = [
     'Python',

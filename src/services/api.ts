@@ -23,7 +23,10 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, tok
   let response: Response
   try {
     response = await fetch(`${appConfig.apiBaseUrl.replace(/\/$/, '')}/${path.replace(/^\//, '')}`, { ...options, headers })
-  } catch {
+  } catch (error) {
+    if (options.signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+      throw error
+    }
     throw new ApiError({ code: 'NETWORK_ERROR', message: '連線失敗，請稍後再試。', retryable: true })
   }
   if (!response.ok) {

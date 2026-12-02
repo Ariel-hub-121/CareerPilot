@@ -7,6 +7,7 @@ import {
   FileSearch,
   Loader2,
   LogIn,
+  LogOut,
   RefreshCw,
   ShieldAlert,
   Sparkles,
@@ -45,11 +46,21 @@ const SAMPLE_104_JD = `【職缺名稱】AI 產品與數據分析實習生
 - 良好的跨團隊溝通與邏輯拆解能力（無需陌生電話開發或純行政打雜）。`
 
 export function JobsPage() {
-  const { status: authStatus, user, pendingAction, requestSignIn } = useAuth()
+  const {
+    status: authStatus,
+    user,
+    pendingAction,
+    requestSignIn,
+    requestSignOut,
+  } = useAuth()
   const needsAuth = Boolean(appConfig.apiBaseUrl)
+  const isSignedIn = Boolean(user)
   const isSigningIn = pendingAction === 'sign-in'
+  const isSigningOut = pendingAction === 'sign-out'
   const batchRequestIdRef = useRef(0)
   const customRequestIdRef = useRef(0)
+  const batchAbortRef = useRef<AbortController | null>(null)
+  const customAbortRef = useRef<AbortController | null>(null)
 
   const [profileState, setProfileState] = useState(() =>
     loadUserExploreProfile(),
@@ -79,6 +90,10 @@ export function JobsPage() {
   )
 
   const runBatchMatch = useCallback(async () => {
+    batchAbortRef.current?.abort()
+    const controller = new AbortController()
+    batchAbortRef.current = controller
+
     const requestId = ++batchRequestIdRef.current
     const latest = loadUserExploreProfile()
     setProfileState(latest)
@@ -87,15 +102,30 @@ export function JobsPage() {
     setBatchNeedsSignIn(false)
 
     try {
-      const result = await matchCuratedJobs(latest.profile, activeCuratedJobs)
+      const result = await matchCuratedJobs(
+        latest.profile,
+        activeCuratedJobs,
+        undefined,
+        controller.signal,
+      )
       if (batchRequestIdRef.current !== requestId) return
       setEvaluations(result.evaluations)
       setBatchMode(result.analysisMode)
     } catch (error) {
-      if (batchRequestIdRef.current !== requestId) return
+      if (
+        batchRequestIdRef.current !== requestId ||
+        controller.signal.aborted ||
+        (error instanceof DOMException && error.name === 'AbortError')
+      ) {
+        return
+      }
       if (error instanceof ApiError && error.code === 'AUTH_REQUIRED') {
         setBatchNeedsSignIn(true)
-        setBatchError(error.message)
+        setBatchError(
+          isSignedIn
+            ? '登入憑證未能通過後端驗證，請先登出後再重新登入，或確認前後端 Firebase 專案設定一致。'
+            : error.message,
+        )
       } else if (
         error instanceof ApiError &&
         error.code === 'JOBS_AUTH_UNAVAILABLE'
@@ -115,10 +145,12 @@ export function JobsPage() {
         setIsLoadingBatch(false)
       }
     }
-  }, [activeCuratedJobs])
+  }, [activeCuratedJobs, isSignedIn])
 
-  // 登入狀態或帳號變更時清理上一位使用者的私人分析快取，並避免過期非同步回傳覆寫畫面
+  // 登入狀態或帳號變更時清理上一位使用者的私人分析快取，並中止過期請求
   useEffect(() => {
+    batchAbortRef.current?.abort()
+    customAbortRef.current?.abort()
     batchRequestIdRef.current += 1
     customRequestIdRef.current += 1
     setCustomJdResult(null)
@@ -143,6 +175,8 @@ export function JobsPage() {
     void runBatchMatch()
 
     return () => {
+      batchAbortRef.current?.abort()
+      customAbortRef.current?.abort()
       batchRequestIdRef.current += 1
       customRequestIdRef.current += 1
     }
@@ -170,19 +204,38 @@ export function JobsPage() {
       return
     }
 
+    customAbortRef.current?.abort()
+    const controller = new AbortController()
+    customAbortRef.current = controller
+
     const requestId = ++customRequestIdRef.current
     setIsAnalyzingJd(true)
     setCustomJdError(null)
     setCustomJdNeedsSignIn(false)
     try {
-      const result = await analyzeCustomJd(profileState.profile, trimmed)
+      const result = await analyzeCustomJd(
+        profileState.profile,
+        trimmed,
+        undefined,
+        controller.signal,
+      )
       if (customRequestIdRef.current !== requestId) return
       setCustomJdResult(result)
     } catch (error) {
-      if (customRequestIdRef.current !== requestId) return
+      if (
+        customRequestIdRef.current !== requestId ||
+        controller.signal.aborted ||
+        (error instanceof DOMException && error.name === 'AbortError')
+      ) {
+        return
+      }
       if (error instanceof ApiError && error.code === 'AUTH_REQUIRED') {
         setCustomJdNeedsSignIn(true)
-        setCustomJdError(error.message)
+        setCustomJdError(
+          user
+            ? '登入憑證未能通過後端驗證，請先登出後再重新登入，或確認前後端 Firebase 專案設定一致。'
+            : error.message,
+        )
       } else if (
         error instanceof ApiError &&
         error.code === 'JOBS_AUTH_UNAVAILABLE'
@@ -396,15 +449,27 @@ export function JobsPage() {
                 <h3>媒合分析暫時無法完成</h3>
                 <p>{batchError}</p>
                 {batchNeedsSignIn ? (
-                  <button
-                    type="button"
-                    className="jobs-btn jobs-btn--primary"
-                    disabled={isSigningIn}
-                    onClick={requestSignIn}
-                  >
-                    <LogIn size={16} />
-                    {isSigningIn ? '登入視窗開啟中...' : '重新登入 Google'}
-                  </button>
+                  user ? (
+                    <button
+                      type="button"
+                      className="jobs-btn jobs-btn--primary"
+                      disabled={isSigningOut}
+                      onClick={requestSignOut}
+                    >
+                      <LogOut size={16} />
+                      {isSigningOut ? '登出中...' : '先登出再重新登入'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="jobs-btn jobs-btn--primary"
+                      disabled={isSigningIn}
+                      onClick={requestSignIn}
+                    >
+                      <LogIn size={16} />
+                      {isSigningIn ? '登入視窗開啟中...' : '重新登入 Google'}
+                    </button>
+                  )
                 ) : (
                   <button
                     type="button"
@@ -534,15 +599,27 @@ export function JobsPage() {
               <AlertCircle size={28} />
               <p>{customJdError}</p>
               {customJdNeedsSignIn && (
-                <button
-                  type="button"
-                  className="jobs-btn jobs-btn--primary"
-                  disabled={isSigningIn}
-                  onClick={requestSignIn}
-                >
-                  <LogIn size={16} />
-                  {isSigningIn ? '登入視窗開啟中...' : '重新登入 Google'}
-                </button>
+                user ? (
+                  <button
+                    type="button"
+                    className="jobs-btn jobs-btn--primary"
+                    disabled={isSigningOut}
+                    onClick={requestSignOut}
+                  >
+                    <LogOut size={16} />
+                    {isSigningOut ? '登出中...' : '先登出再重新登入'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="jobs-btn jobs-btn--primary"
+                    disabled={isSigningIn}
+                    onClick={requestSignIn}
+                  >
+                    <LogIn size={16} />
+                    {isSigningIn ? '登入視窗開啟中...' : '重新登入 Google'}
+                  </button>
+                )
               )}
             </div>
           )}
