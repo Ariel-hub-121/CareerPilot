@@ -91,6 +91,13 @@ export function JobsPage() {
       if (error instanceof ApiError && error.code === 'AUTH_REQUIRED') {
         setBatchNeedsSignIn(true)
         setBatchError(error.message)
+      } else if (
+        error instanceof ApiError &&
+        error.code === 'JOBS_AUTH_UNAVAILABLE'
+      ) {
+        setBatchError(
+          '後端 Firebase 驗證尚未就緒，請確認 backend/local.settings.json 已填入正確的 FIREBASE_PROJECT_ID 並重啟後端（npm start）。',
+        )
       } else {
         setBatchError(
           error instanceof Error
