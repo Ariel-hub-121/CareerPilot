@@ -1,2 +1,6 @@
 import './azure-functions/health.js'
+import './azure/speechToken.api.js'
+import './features/explore/api.js'
 import './features/interview/api.js'
+import './features/interview/evaluation.api.js'
+import './features/jobs/api.js'

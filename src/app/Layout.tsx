@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom'
 import { Compass, LogIn, LogOut, Menu, X, Sprout, CircleHelp } from 'lucide-react'
 import { navigation } from './navigation'
+import { appConfig } from '../config/app-config'
 import { useAuth } from '../features/auth/AuthProvider'
 import { NoticeDialog } from '../shared/NoticeDialog'
 
@@ -10,6 +11,7 @@ export function Layout() {
   const [helpOpen, setHelpOpen] = useState(false)
   const location = useLocation()
   const { status, user, pendingAction, requestSignIn, requestSignOut } = useAuth()
+  const hasApi = appConfig.apiBaseUrl.length > 0
   const authBusy = status === 'loading' || pendingAction !== null
   const authLabel = {
     unconfigured: '登入尚未設定',
@@ -36,7 +38,7 @@ export function Layout() {
           <span className="breadcrumb">工作空間<span>/</span><strong>{currentPage?.label ?? '找不到頁面'}</strong></span>
         </div>
         <div className="topbar-actions">
-          <span className="scaffold-tag">功能開發中</span>
+          {!hasApi && <span className="scaffold-tag">離線示範模式</span>}
           <div className="auth-controls" aria-busy={authBusy}>
             {status === 'authenticated' && user ? <>
               <span className="auth-user" title={userName}>你好，{userName}</span>
@@ -46,11 +48,11 @@ export function Layout() {
         </div>
       </header>
       <main id="main-content" className="main-content" key={location.pathname}><Outlet /></main>
-      <footer className="footer"><span>CareerPilot · 從探索，走向下一步。</span><span>合成資料模式 · AI 尚未串接 · <span role="status">{authLabel}</span></span></footer>
+      <footer className="footer"><span>CareerPilot · 從探索，走向下一步。</span><span>{hasApi ? '即時 AI 服務模式' : '離線示範模式'} · <span role="status">{authLabel}</span></span></footer>
     </div>
     <NoticeDialog open={helpOpen} onClose={() => setHelpOpen(false)} title="從你的經驗，找到下一步">
       <p>CareerPilot 協助準備第一份實習的大學生，整理經驗、理解職缺條件，並練習說明自己的貢獻。</p>
-      <p>探索、職缺與面試功能仍在開發中，個人紀錄保存與 AI 分析尚未串接。</p>
+      <p>各功能的分析與保存狀態，請以所在頁面的提示為準。</p>
       <p className="small muted">登入狀態：{authLabel}。登入不會自動上傳或保存你的面試回答。</p>
     </NoticeDialog>
   </div>

@@ -7,7 +7,11 @@ import type {
   InterviewType,
   InterviewTypeId,
   RubricCriterion,
+  EvaluateConfirmedInterviewRequest,
+  InterviewFeedback,
 } from '../../../backend/src/features/interview/interview-types'
+import { prepareFeedback } from './feedback'
+import type { ConfirmedInterviewAnswer } from './hooks/useTranscriptEditor'
 
 export type {
   DrawQuestionRequest,
@@ -121,6 +125,40 @@ function invalidResponse(): never {
     message: '面試服務回傳的資料格式不正確，請稍後再試。',
     retryable: false,
   })
+}
+
+/** 只送出使用者已確認的文字；規準由後端題庫決定，音檔不包含在請求內。 */
+export async function evaluateInterviewAnswer(
+  answer: ConfirmedInterviewAnswer,
+  selected: InterviewQuestion,
+  selectedRubric: InterviewRubric,
+  signal?: AbortSignal,
+): Promise<InterviewFeedback> {
+  if (!answer.confirmed_text.trim() || answer.confirmed_text.length > 10_000) {
+    throw new ApiError({ code: 'INTERVIEW_INVALID_ANSWER', message: '請確認非空白的回答，並將內容控制在 10,000 字內。', retryable: false })
+  }
+  const { auth, getIdToken } = await import('../auth/auth')
+  if (!auth.currentUser) throw new ApiError({ code: 'AUTH_REQUIRED', message: '請先登入，再取得 AI 面試回饋。', retryable: false })
+  const token = await getIdToken()
+  signal?.throwIfAborted()
+  const input: EvaluateConfirmedInterviewRequest = {
+    attempt_id: answer.attempt_id, transcript_version: answer.transcript_version,
+    question_id: selected.question_id, question_version: selected.question_version, confirmed_text: answer.confirmed_text,
+  }
+  const data = await apiRequest<unknown>('interview/evaluate', { method: 'POST', body: JSON.stringify(input), signal }, token)
+  signal?.throwIfAborted()
+  if (!record(data) || !record(data.feedback)) return invalidResponse()
+  const feedback = data.feedback
+  if (!text(feedback.feedback_id) || !text(feedback.created_at) || !Number.isFinite(Date.parse(feedback.created_at))
+    || feedback.source !== 'live_ai' || feedback.status !== 'valid'
+    || !text(feedback.model_version) || !text(feedback.prompt_version)) return invalidResponse()
+  const result = feedback as unknown as InterviewFeedback
+  const view = prepareFeedback(result, selected, selectedRubric, {
+    ...answer, source: 'manual', raw_text: null, draft_text: answer.confirmed_text,
+    status: 'confirmed', confirmed_at: null,
+  })
+  if (view.status !== 'ready') return invalidResponse()
+  return result
 }
 
 /** 取得後端實際提供的題型。 */

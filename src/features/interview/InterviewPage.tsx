@@ -3,8 +3,8 @@ import {
   Check,
   Clock3,
   Dice5,
-  Mic,
   RotateCcw,
+  Sparkles,
 } from 'lucide-react'
 import { PageHeading } from '../../shared/PageHeading'
 import type { InterviewDuration } from '../../types/domain'
@@ -20,6 +20,15 @@ import type {
   InterviewTypeId,
   InterviewUiError,
 } from './interview.api'
+import { AudioRecorder } from './components/AudioRecorder'
+import { TranscriptEditor } from './components/TranscriptEditor'
+import { FeedbackPanel } from './components/FeedbackPanel'
+import { demoFeedback, demoQuestion, demoRubric, demoTranscript } from './feedback-demo'
+import { useCountdown } from './hooks/useCountdown'
+import { useRecorder } from './hooks/useRecorder'
+import { useSpeechRecognition } from './hooks/useSpeechRecognition'
+import { useTranscriptEditor } from './hooks/useTranscriptEditor'
+import { useInterviewEvaluation } from './hooks/useInterviewEvaluation'
 
 export function InterviewPage() {
   const [types, setTypes] = useState<readonly InterviewType[]>([])
@@ -40,8 +49,46 @@ export function InterviewPage() {
   const [drawError, setDrawError] =
     useState<InterviewUiError | null>(null)
 
-  const [draft, setDraft] = useState('')
+  const editor = useTranscriptEditor()
+  const draft = editor.transcript?.draft_text ?? ''
+  const [answerMode, setAnswerMode] = useState<'audio' | 'text'>('audio')
   const [answeredIds, setAnsweredIds] = useState<string[]>([])
+  const [speechEnabled, setSpeechEnabled] = useState(true)
+  const stopRecording = useRef<() => void>(() => undefined)
+  const countdown = useCountdown(duration, () => stopRecording.current())
+  const speech = useSpeechRecognition(() => stopRecording.current())
+  const recorder = useRecorder({
+    prepare: async (stream, signal) => {
+      speech.reset()
+      if (speechEnabled) await speech.prepare(stream, signal)
+    },
+    onStart: info => {
+      editor.begin(info.attemptId, speechEnabled ? 'azure_speech' : 'manual')
+      if (result) setAnsweredIds(current => current.filter(id => id !== result.question.question_id))
+      countdown.start(info.startedAt)
+    },
+    onStop: () => { countdown.stop(); void speech.stop() },
+    onCancel: () => { countdown.stop(); speech.reset() },
+  })
+  stopRecording.current = recorder.stop
+  const mediaBusy = recorder.isBusy || speech.isBusy
+  const evaluation = useInterviewEvaluation({
+    answer: editor.analysisInput, question: result?.question ?? null, rubric: result?.rubric ?? null,
+    onFeedback: editor.acceptFeedback,
+  })
+
+  useEffect(() => {
+    if (!recorder.attemptId) return
+    editor.receiveSpeech(recorder.attemptId, speech.text)
+    if (!mediaBusy) editor.finishSpeech(recorder.attemptId)
+  }, [recorder.attemptId, speech.text, mediaBusy, editor.receiveSpeech, editor.finishSpeech])
+
+  useEffect(() => {
+    if (!mediaBusy) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [mediaBusy])
 
   const drawing = useRef(false)
   const drawController = useRef<AbortController | null>(null)
@@ -91,7 +138,7 @@ export function InterviewPage() {
     !typesLoading &&
     !typesError &&
     types.length > 0 &&
-    !isDrawing
+    !isDrawing && !mediaBusy
 
   const isAnswered =
     result !== null &&
@@ -99,16 +146,16 @@ export function InterviewPage() {
 
   function canLeaveAnswer(): boolean {
     return (
-      !draft.trim() ||
+      (!draft.trim() && !recorder.recording) ||
       isAnswered ||
       window.confirm(
-        '目前回答尚未標記完成，繼續會清空這份文字，確定繼續嗎？',
+        '目前回答尚未標記完成，繼續會清除這份文字與錄音，確定繼續嗎？',
       )
     )
   }
 
   async function handleDraw(mode: 'type' | 'random') {
-    if (drawing.current || !canDraw) return
+    if (drawing.current || !canDraw || recorder.isActive()) return
 
     let input: DrawQuestionRequest
 
@@ -146,7 +193,10 @@ export function InterviewPage() {
 
       setResult(next)
       setSelectedType(next.type.type_id)
-      setDraft('')
+      recorder.reset()
+      speech.reset()
+      countdown.reset()
+      editor.reset()
     } catch (error) {
       if (!controller.signal.aborted) {
         setDrawError(describeInterviewError(error))
@@ -161,7 +211,7 @@ export function InterviewPage() {
   }
 
   function completeQuestion() {
-    if (!result || !draft.trim() || drawing.current) return
+    if (!result || !editor.analysisInput || drawing.current || mediaBusy) return
 
     const id = result.question.question_id
 
@@ -171,12 +221,22 @@ export function InterviewPage() {
   }
 
   function startNewRound() {
-    if (drawing.current || !canLeaveAnswer()) return
+    if (drawing.current || recorder.isActive() || mediaBusy || !canLeaveAnswer()) return
 
+    recorder.reset()
+    speech.reset()
+    countdown.reset()
     setAnsweredIds([])
     setResult(null)
-    setDraft('')
+    editor.reset()
     setDrawError(null)
+  }
+
+  function startRecording() {
+    if (!result || answerMode !== 'audio' || drawing.current || mediaBusy || recorder.isActive()) return
+    if ((recorder.recording || draft.trim()) && !window.confirm('開始錄音會清除本題先前的錄音與文字，確定繼續嗎？')) return
+    countdown.reset()
+    void recorder.start()
   }
 
   return (
@@ -292,9 +352,24 @@ export function InterviewPage() {
             隨機模式先從仍有題目的題型等機率抽選，再抽出一題。
           </p>
 
+          <fieldset className="duration-field" disabled={isDrawing || mediaBusy}>
+            <legend>作答方式</legend>
+            <div className="segmented answer-mode">
+              <button type="button" aria-pressed={answerMode === 'audio'}
+                className={answerMode === 'audio' ? 'selected' : ''} onClick={() => setAnswerMode('audio')}>
+                錄音作答
+              </button>
+              <button type="button" aria-pressed={answerMode === 'text'}
+                className={answerMode === 'text' ? 'selected' : ''} onClick={() => setAnswerMode('text')}>
+                文字作答
+              </button>
+            </div>
+          </fieldset>
+
+          {answerMode === 'audio' ? <>
           <fieldset
             className="duration-field"
-            disabled={isDrawing}
+            disabled={isDrawing || mediaBusy}
           >
             <legend>
               <Clock3 size={17} />
@@ -318,27 +393,23 @@ export function InterviewPage() {
             </div>
           </fieldset>
 
-          <div
-            className="timer"
-            aria-label={`設定回答時間 ${duration} 秒`}
-          >
-            {duration === 120 ? '02' : '01'}
-            <span>:</span>
-            00
-          </div>
-
+          <label className="speech-toggle">
+            <input type="checkbox" checked={speechEnabled} disabled={isDrawing || mediaBusy}
+              onChange={event => setSpeechEnabled(event.target.checked)} />
+            同步產生逐字稿（Azure Speech）
+          </label>
           <p className="small muted">
-            這是回答時間設定，尚未開始倒數或錄音。
+            {speechEnabled ? '開始錄音後會將語音傳送至 Azure Speech，需要先登入。' : '目前只在瀏覽器錄音，不會呼叫 AI 服務或上傳音檔。'}
           </p>
-
-          <button
-            type="button"
-            className="button primary wide"
-            disabled
-          >
-            <Mic size={17} />
-            錄音功能尚未串接
-          </button>
+          <AudioRecorder recorder={recorder} secondsLeft={countdown.secondsLeft}
+            disabled={!result || isDrawing || speech.isBusy} onStart={startRecording} />
+          {speech.status === 'stopping' && <p role="status">錄音已停止，正在等待最後的辨識文字…</p>}
+          {speech.error && <p role="alert">{speech.error}</p>}
+          {recorder.status === 'error' && <button type="button" className="button login-button"
+            onClick={() => setAnswerMode('text')}>
+            改用文字作答
+          </button>}
+          </> : <p className="small muted">不需要麥克風權限。請在回答區輸入文字，再確認內容。</p>}
 
           <p className="small muted" role="status">
             本輪已完成 {answeredIds.length} 題
@@ -348,7 +419,7 @@ export function InterviewPage() {
             type="button"
             className="button login-button"
             disabled={
-              isDrawing ||
+              isDrawing || mediaBusy ||
               (!result && answeredIds.length === 0)
             }
             onClick={startNewRound}
@@ -395,28 +466,11 @@ export function InterviewPage() {
             </details>
           )}
 
-          <label htmlFor="interview-answer">
-            文字練習
-          </label>
-
-          <textarea
-            id="interview-answer"
-            rows={8}
-            value={draft}
-            disabled={!result || isDrawing}
-            aria-describedby="interview-answer-note"
-            placeholder="抽題後，可以先在這裡練習文字回答。"
-            style={{
-              width: '100%',
-              marginTop: 10,
-              padding: 14,
-              border: '1px solid var(--line)',
-              borderRadius: 10,
-              resize: 'vertical',
-            }}
-            onChange={event => {
-              setDraft(event.target.value)
-
+          <TranscriptEditor transcript={editor.transcript}
+            disabled={!result || isDrawing || mediaBusy} feedbackStatus={editor.feedback?.status}
+            onChange={value => {
+              if (!result || drawing.current || mediaBusy || value === draft) return
+              editor.edit(value)
               if (result) {
                 setAnsweredIds(current =>
                   current.filter(
@@ -425,22 +479,32 @@ export function InterviewPage() {
                 )
               }
             }}
+            onConfirm={() => {
+              if (result && !drawing.current && !mediaBusy) editor.confirm()
+            }}
           />
+          {speech.partial && <p className="small muted" role="status">正在辨識：{speech.partial}</p>}
+          {speech.status === 'done' && editor.transcript?.status !== 'confirmed' && <p role="status">
+            {speech.text ? '辨識已結束，請確認並修正逐字稿。' : '這次沒有辨識到文字；可以試聽錄音、手動輸入或重新錄音。'}
+          </p>}
 
-          <p
-            id="interview-answer-note"
-            className="small muted"
-          >
-            回答與本輪紀錄只暫存在此頁面；離開或重新整理後會清除。
-          </p>
+          <div className="transcript-actions">
+            <button type="button" className="button primary"
+              disabled={!editor.analysisInput || !result || isDrawing || mediaBusy || evaluation.loading || editor.feedback?.status === 'valid'}
+              onClick={() => { void evaluation.analyze() }}>
+              <Sparkles size={17} aria-hidden="true" />
+              {evaluation.loading ? 'AI 分析中…' : editor.feedback?.status === 'valid' ? '已取得 AI 回饋' : '取得 AI 回饋'}
+            </button>
+          </div>
+          <p className="small muted">確認逐字稿後，按「取得 AI 回饋」送出本次文字至模型分析；需要登入，不會傳送錄音檔。</p>
 
           <button
             type="button"
             className="button primary"
             disabled={
               !result ||
-              !draft.trim() ||
-              isDrawing ||
+              !editor.analysisInput ||
+              isDrawing || mediaBusy ||
               isAnswered
             }
             onClick={completeQuestion}
@@ -450,20 +514,32 @@ export function InterviewPage() {
           </button>
 
           <p className="small muted">
-            標記完成後，後續抽題會排除本題；這不會送出 AI 分析。
+            確認回答內容後才能標記完成；後續抽題會排除本題，這不會送出 AI 分析。
           </p>
         </section>
       </div>
 
-      <section
-        className="panel"
-        style={{ marginTop: 24, padding: 24 }}
-      >
-        <h2>AI 回饋</h2>
-        <p className="muted">
-          AI 評估尚未串接，目前沒有分析結果。
-        </p>
-      </section>
+      <FeedbackPanel feedback={editor.feedback} question={result?.question ?? null}
+        rubric={result?.rubric ?? null} transcript={editor.transcript}
+        loading={evaluation.loading} error={evaluation.error}
+        onRetry={editor.analysisInput && !mediaBusy && !isDrawing ? () => { void evaluation.analyze() } : undefined}
+        speechMetrics={recorder.recording ? {
+          attempt_id: recorder.recording.attemptId,
+          duration_seconds: recorder.recording.durationSeconds,
+          speech_rate_chars_per_minute: speech.speechRateCharsPerMinute,
+        } : null} />
+
+      <details className="feedback-demo">
+        <summary>查看 AI 回饋呈現範例（預寫示範）</summary>
+        <div className="feedback-demo-context">
+          <span className="feedback-source is-demo">固定範例 · 非本次回答的分析</span>
+          <h3>範例題目</h3><p>{demoQuestion.text}</p>
+          <h3>範例確認稿</h3><p className="feedback-demo-answer">{demoTranscript.confirmed_text}</p>
+          <p className="feedback-copy">以下為人工預寫的回饋範例，展示原句與改善建議的連結；沒有語音量測資料。</p>
+        </div>
+        <FeedbackPanel feedback={demoFeedback} question={demoQuestion} rubric={demoRubric}
+          transcript={demoTranscript} />
+      </details>
     </>
   )
 }
