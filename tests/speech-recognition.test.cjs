@@ -273,12 +273,24 @@ async function interviewPage(options = {}) {
     const { InterviewPage } = evaluate('src/features/interview/InterviewPage.tsx', {
       react: h.react,
       'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
-      'lucide-react': { Check: 'Check', Clock3: 'Clock3', Dice5: 'Dice5', RotateCcw: 'RotateCcw', Sparkles: 'Sparkles' },
+      'react-router-dom': { Link: 'Link' },
+      'lucide-react': {
+        Check: 'Check', Clock3: 'Clock3', Dice5: 'Dice5', LogIn: 'LogIn',
+        RotateCcw: 'RotateCcw', Save: 'Save', Sparkles: 'Sparkles', Upload: 'Upload',
+      },
       '../../shared/PageHeading': { PageHeading: 'PageHeading' },
+      '../auth/AuthProvider': {
+        useAuth: () => ({ status: 'authenticated', user: { uid: 'test-uid', displayName: 'Test', photoURL: null }, pendingAction: null, requestSignIn: () => undefined, requestSignOut: () => undefined }),
+      },
       './interview.api': {
         fetchInterviewTypes: async () => [type],
         drawInterviewQuestion: async () => ({ type, question: { question_id: 'q1', text: '請自我介紹。' }, rubric: { criteria: [] } }),
         describeInterviewError: error => ({ message: error.message }),
+      },
+      './interviewHistory.api': {
+        AUDIO_CONSENT_VERSION: 'v1',
+        saveInterviewHistory: async () => ({ ok: true, attempt_id: 'a1' }),
+        uploadInterviewAudio: async () => ({ ok: true, attempt_id: 'a1', audio_status: 'saved', expires_at: '2027-01-01T00:00:00Z' }),
       },
       './components/AudioRecorder': { AudioRecorder },
       './components/TranscriptEditor': { TranscriptEditor },
