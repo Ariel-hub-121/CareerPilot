@@ -1,4 +1,3 @@
-import { auth } from '../../auth/auth'
 import { saveExplorationToHistory } from '../../history/services/historyStorage'
 import { CORE_QUESTIONS, QUESTIONS } from '../data/questions'
 import type {
@@ -14,10 +13,19 @@ import {
   parseAnswers,
 } from './exploreSchema'
 
-const STORAGE_KEY = 'ncu_intern_explore_state_v2'
-/** 舊版資料格式沒有驗證、也沒有備份欄位，無法安全沿用，讀取時一併清除 */
-const LEGACY_STORAGE_KEYS = ['ncu_intern_explore_state_v1']
+const USER_STORAGE_PREFIX = 'ncu_intern_explore_state_v2_uid_'
+const GUEST_STORAGE_KEY = 'ncu_intern_explore_state_v2_guest'
+/** 舊版資料（含未區分帳號的 v2 共用鍵）無法安全歸屬給特定帳號，讀取時一併清除 */
+const LEGACY_STORAGE_KEYS = [
+  'ncu_intern_explore_state_v1',
+  'ncu_intern_explore_state_v2',
+]
 const SCHEMA_VERSION = 2
+
+function getStorageKey(uid?: string | null): string {
+  const normalized = uid?.trim()
+  return normalized ? `${USER_STORAGE_PREFIX}${normalized}` : GUEST_STORAGE_KEY
+}
 
 export function createInitialState(): ExploreState {
   return {
@@ -97,10 +105,10 @@ function normalizeState(parsed: unknown): ExploreState | null {
   return { stage, step, activeQuestionIds, answers, analysisResult, editing }
 }
 
-export function loadExploreState(): ExploreState {
+export function loadExploreState(uid?: string | null): ExploreState {
   try {
     for (const key of LEGACY_STORAGE_KEYS) localStorage.removeItem(key)
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(getStorageKey(uid))
     if (!raw) return createInitialState()
     return normalizeState(JSON.parse(raw)) ?? createInitialState()
   } catch {
@@ -109,40 +117,41 @@ export function loadExploreState(): ExploreState {
   }
 }
 
-export function saveExploreState(state: ExploreState): void {
+export function saveExploreState(
+  state: ExploreState,
+  uid?: string | null,
+): void {
   try {
     localStorage.setItem(
-      STORAGE_KEY,
+      getStorageKey(uid),
       JSON.stringify({ schemaVersion: SCHEMA_VERSION, ...state }),
     )
-    const uid = auth.currentUser?.uid
-    if (uid && state.analysisResult) {
-      saveExplorationToHistory(uid, state.analysisResult)
-    }
   } catch {
     // 忽略無痕模式或儲存空間限制錯誤
   }
 }
 
-export function clearExploreState(): void {
+export function clearExploreState(uid?: string | null): void {
   try {
-    localStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(getStorageKey(uid))
   } catch {
     // 忽略
   }
 }
 
-/** 給 F2 使用：讀取目前已完成的分析結果，沒有（或尚未完成）時回傳 null */
-export function loadSavedAnalysis(): ExploreAnalysisResult | null {
-  return loadExploreState().analysisResult
+/** 給 F2 使用：讀取指定帳號（或訪客）已完成的分析結果，沒有（或尚未完成）時回傳 null */
+export function loadSavedAnalysis(
+  uid?: string | null,
+): ExploreAnalysisResult | null {
+  return loadExploreState(uid).analysisResult
 }
 
-/** 若使用者先完成 F1 探索才登入，登入後可呼叫此函式將目前報告同步寫入該帳號歷程 */
+/** 將該帳號目前已完成的 F1 探索報告同步寫入該帳號的歷程清單（僅讀本人暫存，不跨帳號） */
 export function syncSavedExploreToUserHistory(
   uid: string | null | undefined,
 ): void {
   if (!uid?.trim()) return
-  const currentResult = loadSavedAnalysis()
+  const currentResult = loadSavedAnalysis(uid)
   if (currentResult) {
     saveExplorationToHistory(uid, currentResult)
   }

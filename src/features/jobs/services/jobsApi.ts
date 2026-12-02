@@ -139,10 +139,12 @@ function normalizeEvaluation(
 }
 
 /**
- * 透過 F1 的 exploreStorage 讀取已完成的探索報告；若尚未填寫則退回預設畫像確保畫面可正常展示
+ * 透過 F1 的 exploreStorage 讀取指定帳號（或訪客）已完成的探索報告；若尚未填寫則退回預設畫像確保畫面可正常展示
  */
-export function loadUserExploreProfile(): LoadedProfileState {
-  const saved = loadSavedAnalysis()
+export function loadUserExploreProfile(
+  uid?: string | null,
+): LoadedProfileState {
+  const saved = loadSavedAnalysis(uid)
   if (!saved) {
     return { profile: DEFAULT_EXPLORE_PROFILE, isFromExplore: false }
   }

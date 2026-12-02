@@ -63,7 +63,7 @@ export function JobsPage() {
   const customAbortRef = useRef<AbortController | null>(null)
 
   const [profileState, setProfileState] = useState(() =>
-    loadUserExploreProfile(),
+    loadUserExploreProfile(user?.uid),
   )
   const [activeTab, setActiveTab] = useState<ActiveTab>('curated')
   const [selectedCategory, setSelectedCategory] = useState<JobCategory>('all')
@@ -95,7 +95,7 @@ export function JobsPage() {
     batchAbortRef.current = controller
 
     const requestId = ++batchRequestIdRef.current
-    const latest = loadUserExploreProfile()
+    const latest = loadUserExploreProfile(user?.uid)
     setProfileState(latest)
     setIsLoadingBatch(true)
     setBatchError(null)
@@ -145,7 +145,7 @@ export function JobsPage() {
         setIsLoadingBatch(false)
       }
     }
-  }, [activeCuratedJobs, isSignedIn])
+  }, [activeCuratedJobs, isSignedIn, user?.uid])
 
   // 登入狀態或帳號變更時清理上一位使用者的私人分析快取，並中止過期請求
   useEffect(() => {
@@ -164,6 +164,7 @@ export function JobsPage() {
         return
       }
       if (authStatus !== 'authenticated') {
+        setProfileState(loadUserExploreProfile(null))
         setEvaluations([])
         setBatchMode(null)
         setIsLoadingBatch(false)
