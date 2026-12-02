@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Info,
   Loader2,
+  LogIn,
   Pencil,
   Plus,
   RotateCcw,
@@ -15,6 +16,7 @@ import {
 import { PageHeading } from '../../shared/PageHeading'
 import { FeaturePlaceholder } from '../../shared/FeaturePlaceholder'
 import { ApiError } from '../../services/api'
+import { useAuth } from '../auth/AuthProvider'
 import { QuestionCard } from './components/QuestionCard'
 import { DIMENSIONS, EXTRA_QUESTIONS, QUESTIONS } from './data/questions'
 import { analyzeExploreAnswers } from './services/exploreApi'
@@ -28,13 +30,14 @@ import type { Answer, ExploreState, Question } from './types'
 import './ExplorePage.css'
 
 interface AnalysisError {
+  code?: string
   message: string
   retryable: boolean
 }
 
 function toAnalysisError(error: unknown): AnalysisError {
   if (error instanceof ApiError) {
-    return { message: error.message, retryable: error.retryable }
+    return { code: error.code, message: error.message, retryable: error.retryable }
   }
   return { message: '分析時發生未預期的錯誤，請重試一次。', retryable: true }
 }
@@ -73,6 +76,7 @@ function ReportTags({
 // F1 owner: teammate. Keep feature-specific components and services in this folder.
 export function ExplorePage() {
   const navigate = useNavigate()
+  const { status: authStatus, requestSignIn } = useAuth()
   const [state, setState] = useState<ExploreState>(loadExploreState)
   const [analysisError, setAnalysisError] = useState<AnalysisError | null>(null)
   const analyzingRef = useRef(false)
@@ -111,7 +115,6 @@ export function ExplorePage() {
     setAnalysisError(null)
     setState((prev) => ({ ...prev, stage: 'analyzing', editing: null }))
     try {
-      // TODO(auth): 串接 Firebase 後，在這裡取得 ID token 並傳給 analyzeExploreAnswers
       const result = await analyzeExploreAnswers(targetQuestions, targetAnswers)
       setState((prev) => ({ ...prev, stage: 'summary', analysisResult: result }))
     } catch (error) {
@@ -282,15 +285,26 @@ export function ExplorePage() {
           <p className="explore-error__desc">{shownError.message}</p>
           <p className="explore-error__note">你的答案都還在，不會遺失。</p>
           <div className="explore-actions explore-actions--center">
-            {shownError.retryable && (
+            {shownError.code === 'AUTH_REQUIRED' && authStatus !== 'authenticated' ? (
               <button
                 type="button"
                 className="explore-button explore-button--primary"
-                onClick={handleRetry}
+                onClick={requestSignIn}
               >
-                <RotateCcw size={18} aria-hidden="true" />
-                重試分析
+                <LogIn size={18} aria-hidden="true" />
+                Google 登入
               </button>
+            ) : (
+              (shownError.retryable || shownError.code === 'AUTH_REQUIRED') && (
+                <button
+                  type="button"
+                  className="explore-button explore-button--primary"
+                  onClick={handleRetry}
+                >
+                  <RotateCcw size={18} aria-hidden="true" />
+                  重試分析
+                </button>
+              )
             )}
             <button
               type="button"
