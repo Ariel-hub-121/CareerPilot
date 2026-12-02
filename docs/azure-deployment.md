@@ -70,7 +70,7 @@ Vite 會在 `npm run build` 建置階段將 `VITE_*` 編入靜態檔，放進 Az
 - `AZURE_OPENAI_API_KEY`
 - `AZURE_OPENAI_BASE_URL`（須為 `https://<your-resource>.openai.azure.com/openai/v1/`）
 - `AZURE_OPENAI_DEPLOYMENT`
-- （若部署 F3 語音與限流功能，另需補上 Azure Speech 與 Table Storage 相關變數）
+- （若部署 F3 語音、限流與面試紀錄保存功能，另需補上 `AZURE_SPEECH_KEY`、`AZURE_SPEECH_REGION`、`SPEECH_RATE_LIMIT_STORAGE_CONNECTION_STRING`、`HISTORY_STORAGE_CONNECTION_STRING` 或 `AzureWebJobsStorage`，並於 Azure Storage Account 的 **Lifecycle management** 設定 `interview-audio/` 前綴超過 30 天自動刪除）
 
 ### 2.4 方案 A 注意事項與檢查點
 
