@@ -4,7 +4,7 @@
 
 前端使用 **React + TypeScript + Vite**，後端使用 **Node.js + TypeScript + Azure Functions v4**。前後端在同一個版本庫中，各自維護套件與啟動指令。
 
-目前已實作 Firebase Google 登入／登出與登入狀態監聽，以及後端的 `GET /api/health`。F1 探索與 F2 職缺媒合仍以介面骨架為主；F3 模擬面試已加入抽題、錄音、Azure Speech 即時辨識與逐字稿校正，以及題庫、評估規範與 Prompt 組合程式，尚未接上 AI 評估及個人紀錄保存。Firebase 實際登入與瀏覽器端 API 連線，仍須依本機設定進行驗證。
+目前已實作 Firebase Google 登入／登出與登入狀態監聽、後端的 `GET /api/health`、**F1 探索問答與個人亮點報告**（含 5 維度 20 題題庫、示範模式整理、`localStorage` v2 暫存與具 Firebase ID token 驗證的 `POST /api/explore/analyze`）、**F2 職缺媒合與截止日工具**（含可解釋職缺媒合介面、自訂 JD 健檢 API 與日期狀態判定），以及 **F3 模擬面試**（已加入題庫、抽題 API、錄音、Azure Speech 即時辨識與逐字稿校正、回饋介面與評估規範／Prompt 組合程式，尚未完成個人紀錄保存）。詳細說明見 [F1 探索說明](docs/explore.md)、[F2 職缺基礎說明](docs/jobs-matching.md) 與 [F3 評估規範](docs/interview-evaluation-rules.md)。Firebase 實際登入與瀏覽器端 API 連線，仍須依本機設定進行驗證。
 
 ## 快速開始
 
@@ -278,6 +278,7 @@ npm run preview
 | `npm run dev`       | 啟動本機開發伺服器。                                        |
 | `npm run typecheck` | 檢查前端與 Vite 設定檔的 TypeScript 型別。                  |
 | `npm run test:media` | 測試錄音、倒數、Speech SDK 串接及面試頁逐字稿流程；不呼叫 Azure。 |
+| `npm run test:jobs` | 執行 F2 `deadline.ts` 日期解析、時區與截止狀態單元測試。    |
 | `npm run build`     | 先檢查型別，再產生正式建置檔案至 `dist/`。                |
 | `npm run preview`   | 預覽已建置的 `dist/`，預設網址為 http://127.0.0.1:4173 。 |
 | `npm --prefix backend run typecheck` | 檢查後端 TypeScript 型別，不輸出編譯檔。 |
@@ -285,6 +286,8 @@ npm run preview
 | `npm --prefix backend start` | 先編譯後端，再啟動 Azure Functions。 |
 | `npm --prefix backend run test:bank` | 先編譯，再執行題庫載入、資料格式、引用與發布驗證測試；使用合成測試資料。 |
 | `npm --prefix backend run test:speech` | 先編譯，再測試 Speech 換 Token、Firebase 驗證、限流與錯誤回應；使用模擬服務，不呼叫 Azure。 |
+| `npm --prefix backend run test:explore` | 先編譯，再執行 F1 探索分析 API 的 Firebase ID token 驗證、請求檢查與回應整理測試。 |
+| `npm --prefix backend run test:jobs` | 先編譯，再執行 F2 職缺媒合與自訂 JD 健檢 API 的驗證與結構化輸出測試。 |
 
 前後端的 `node_modules/` 與 `dist/` 由工具產生，透過安裝或重新建置更新。後端題庫測試使用 `npm --prefix backend run test:bank`；`npm test` 仍是初始化時的占位指令。題庫測試通過不代表正式題庫已完成人工審查。
 
@@ -313,8 +316,10 @@ npm run preview
 ├── backend/                     # Azure Functions 後端，獨立套件與編譯設定
 ├── .github/workflows/           # Azure Static Web Apps 前端部署流程
 ├── docs/                        # 專案文件
-│   ├── verification.md          # 初始骨架的歷史驗證紀錄
-│   └── interview-evaluation-rules.md # F3 評估設計與輸入輸出規範
+│   ├── explore.md               # F1 探索問答與 Azure OpenAI 分析說明
+│   ├── jobs-matching.md         # F2 職缺媒合基礎模型與截止日工具說明
+│   ├── interview-evaluation-rules.md # F3 評估設計與輸入輸出規範
+│   └── verification.md          # 專案與歷史骨架的驗證紀錄與待驗收清單
 ├── node_modules/                # 安裝產生的套件目錄，不提交 Git
 └── dist/                        # 正式建置輸出，不提交 Git
 ```
@@ -337,9 +342,15 @@ src/
 │   ├── home/
 │   │   └── HomePage.tsx        # 準備總覽首頁與功能入口
 │   ├── explore/
-│   │   └── ExplorePage.tsx     # F1 探索問答、報告及履歷素材占位頁
+│   │   ├── ExplorePage.tsx     # F1 探索問答、AI 分析與報告頁
+│   │   ├── components/         # QuestionCard 單題作答卡片與樣式
+│   │   ├── data/               # questions.ts（5 維度 20 題情境題庫）
+│   │   ├── services/           # exploreApi、exploreDemo、exploreSchema、exploreStorage
+│   │   └── types/              # F1 專用型別
 │   ├── jobs/
-│   │   └── JobsPage.tsx        # F2 職缺媒合占位頁
+│   │   ├── JobsPage.tsx        # F2 職缺媒合占位頁
+│   │   ├── types/              # JobPosting、JobSourceId、DeadlineKind、PostingStatus
+│   │   └── utils/              # deadline.ts（西元／民國年解析與台北時區狀態判定）
 │   ├── interview/
 │   │   └── InterviewPage.tsx   # F3 模擬面試設定與占位頁
 │   ├── history/
@@ -371,10 +382,16 @@ backend/
 ├── local.settings.json         # 個人本機設定，不提交 Git
 └── src/
     ├── index.ts                # 載入並註冊 API
-    ├── azure-functions/        # HTTP API 入口
+    ├── azure/
+    │   └── openai.ts           # 共用 Azure OpenAI 連線設定
+    ├── azure-functions/        # 共用 HTTP API 入口
     │   └── health.ts           # GET /api/health
-    ├── features/               # 業務邏輯
+    ├── features/               # 各功能 API 與業務邏輯
+    │   ├── explore/
+    │   │   ├── api.ts          # POST /api/explore/analyze（含 Firebase ID token 驗證）
+    │   │   └── explore.ts      # F1 請求驗證、Prompt 與 Structured Output 整理
     │   └── interview/
+    │       ├── api.ts          # 題型查詢與抽題 API
     │       └── interview-prompt.ts # 驗證評估輸入並組合 Prompt
     └── data/
         ├── interview-bank.json # 合併題庫：題目、題型、規準、來源與發布清單
@@ -405,7 +422,7 @@ index.html
 
 功能頁需要呼叫後端時，可透過 `src/services/api.ts` 的 `apiRequest<T>(path, options, token)` 發送請求。API 基底網址由 `src/config/app-config.ts` 讀取 `VITE_API_BASE_URL`。例如 `apiRequest('health')` 會呼叫本機的 `http://localhost:7071/api/health`；不要在 path 再加一次 `/api`。
 
-`token` 參數可傳入 `src/features/auth/auth.ts` 取得的 Firebase ID token，請求工具會加入 Bearer header。Speech Token API 已實作後端驗證；其他私人 API 仍需各自加入驗證，前端登入不等於所有後端 API 都已授權。
+`token` 參數可傳入 `src/features/auth/auth.ts` 取得的 Firebase ID token，請求工具會加入 Bearer header。目前 Speech Token API、F1 `POST /api/explore/analyze` 與 F2 職缺分析 API 已強制於後端驗證 Firebase ID token（需設定 `FIREBASE_PROJECT_ID`）；其他私人 API 仍需各自加入驗證，前端登入不等於所有後端 API 都已授權。
 
 API 未設定時會拋出 `NOT_CONFIGURED`，不回傳假成功。`T` 是呼叫端型別，正式串接時仍需驗證回應內容。
 
@@ -475,7 +492,7 @@ F1、F2 各自預留子路由。組員可在自己的功能目錄新增 `compone
 
 ## Azure Static Web Apps 部署
 
-已準備 `public/staticwebapp.config.json` 的 SPA 回退設定與基本回應標頭；Vite build 會將此檔案複製至 `dist/`，供部署後重新整理 `/explore` 等子路由時回退至 `index.html`。
+已準備 `public/staticwebapp.config.json` 的 SPA 回退設定、`platform.apiRuntime`（`node:22`）與基本回應標頭；Vite build 會將此檔案複製至 `dist/`，供部署後重新整理 `/explore` 等子路由時回退至 `index.html`。
 
 | 部署項目        | 設定值            |
 | --------------- | ----------------- |
@@ -483,6 +500,6 @@ F1、F2 各自預留子路由。組員可在自己的功能目錄新增 `compone
 | Output location | `dist`          |
 | Build command   | `npm run build` |
 
-目前已有 `.github/workflows/azure-static-web-apps-calm-tree-003fafc00.yml`，設定為前端部署，`api_location` 仍是空字串，沒有包含 `backend`。後端雲端部署、正式 CORS、正式環境變數與 Firebase 資料存取規則仍需另外設定及驗證；`local.settings.json` 的設定只用於本機。
+目前已有 `.github/workflows/azure-static-web-apps-calm-tree-003fafc00.yml`，設定前端 `app_location: "/"`（輸出 `dist`）與後端 `api_location: "backend"`（`api_build_command: "npm run build"`）。正式環境變數（含 `FIREBASE_PROJECT_ID`、`AZURE_OPENAI_*`）、正式 CORS 與 Firebase 資料存取規則仍需於雲端設定及驗證；`local.settings.json` 的設定只用於本機。
 
 正式前端建置前，須在部署環境提供 Firebase Web 設定與正式的 `VITE_API_BASE_URL`，不可把 `http://localhost:7071/api` 當成正式 API 網址。前端 `VITE_` 變數在建置時寫入產物，後端秘密則設定於 Azure Function App 的應用程式設定。

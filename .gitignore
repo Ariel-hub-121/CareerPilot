@@ -8,6 +8,9 @@ dist/
 artifacts/
 .DS_Store
 
+# Python cache
+__pycache__/
+
 # Azure Functions local settings
 /backend/local.settings.json
 
