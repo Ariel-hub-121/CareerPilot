@@ -14,10 +14,11 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../auth/AuthProvider'
 import {
+  fetchFavoriteJobs,
   HISTORY_UPDATED_EVENT,
-  isJobFavorited,
+  isFavoriteJobCached,
   toggleFavoriteJob,
-} from '../../history/services/historyStorage'
+} from '../../history/services/historyApi'
 import type { InternshipJob, JobMatchEvaluation } from '../types'
 import { getPostingStatus } from '../utils/deadline'
 import './JobMatchCard.css'
@@ -114,38 +115,61 @@ export function JobMatchCard({
     job?.id ?? `custom_${evaluation.companyName}_${evaluation.jobTitle}`
 
   const [isFavorited, setIsFavorited] = useState<boolean>(() =>
-    isJobFavorited(user?.uid, favoriteJobId),
+    isFavoriteJobCached(user?.uid, favoriteJobId),
   )
+  const [isTogglingFavorite, setIsTogglingFavorite] = useState<boolean>(false)
 
   useEffect(() => {
-    setIsFavorited(isJobFavorited(user?.uid, favoriteJobId))
+    const uid = user?.uid
+    setIsFavorited(isFavoriteJobCached(uid, favoriteJobId))
+    if (!uid) return
+
+    let active = true
+    void fetchFavoriteJobs(uid)
+      .then((items) => {
+        if (active) {
+          setIsFavorited(items.some((item) => item.jobId === favoriteJobId))
+        }
+      })
+      .catch(() => {
+        // 讀取收藏清單失敗時保留現有狀態，點擊時會再重試
+      })
 
     const handleHistoryUpdate = (event: Event) => {
       const detail = (event as CustomEvent<{ uid?: string }>).detail
-      if (!detail?.uid || detail.uid === user?.uid) {
-        setIsFavorited(isJobFavorited(user?.uid, favoriteJobId))
+      if (!detail?.uid || detail.uid === uid) {
+        setIsFavorited(isFavoriteJobCached(uid, favoriteJobId))
       }
     }
 
     window.addEventListener(HISTORY_UPDATED_EVENT, handleHistoryUpdate)
     return () => {
+      active = false
       window.removeEventListener(HISTORY_UPDATED_EVENT, handleHistoryUpdate)
     }
   }, [user?.uid, favoriteJobId])
 
-  const handleToggleFavorite = () => {
+  const handleToggleFavorite = async () => {
     if (!user?.uid) {
       requestSignIn()
       return
     }
-    const nextState = toggleFavoriteJob(user.uid, {
-      jobId: favoriteJobId,
-      evaluation: { ...evaluation, jobId: favoriteJobId },
-      job,
-      extractedSkills,
-      customSourceUrl: targetUrl,
-    })
-    setIsFavorited(nextState)
+    if (isTogglingFavorite) return
+    setIsTogglingFavorite(true)
+    try {
+      const nextState = await toggleFavoriteJob(user.uid, {
+        jobId: favoriteJobId,
+        evaluation: { ...evaluation, jobId: favoriteJobId },
+        job,
+        extractedSkills,
+        customSourceUrl: targetUrl,
+      })
+      setIsFavorited(nextState)
+    } catch {
+      // 雲端儲存失敗時維持原狀態，不顯示假成功
+    } finally {
+      setIsTogglingFavorite(false)
+    }
   }
 
   return (
@@ -182,7 +206,8 @@ export function JobMatchCard({
             className={`job-card__fav-btn ${
               isFavorited ? 'job-card__fav-btn--active' : ''
             }`}
-            onClick={handleToggleFavorite}
+            disabled={isTogglingFavorite}
+            onClick={() => { void handleToggleFavorite() }}
             aria-pressed={isFavorited}
             title={isFavorited ? '取消收藏此職缺' : '收藏此職缺到我的歷程'}
           >
@@ -191,7 +216,7 @@ export function JobMatchCard({
               fill={isFavorited ? 'currentColor' : 'none'}
               aria-hidden="true"
             />
-            <span>{isFavorited ? '已收藏' : '收藏'}</span>
+            <span>{isTogglingFavorite ? '同步中...' : isFavorited ? '已收藏' : '收藏'}</span>
           </button>
 
           <div className={`job-card__badge ${levelInfo.className}`}>

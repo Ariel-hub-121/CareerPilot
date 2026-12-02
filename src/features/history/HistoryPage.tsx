@@ -21,7 +21,6 @@ import { PageHeading } from '../../shared/PageHeading'
 import type { HistoryTab } from '../../types/domain'
 import { ApiError } from '../../services/api'
 import { useAuth } from '../auth/AuthProvider'
-import { syncSavedExploreToUserHistory } from '../explore/services/exploreStorage'
 import { describeInterviewError } from '../interview/interview.api'
 import {
   deleteInterviewHistory,
@@ -31,11 +30,14 @@ import {
 } from '../interview/interviewHistory.api'
 import { JobMatchCard } from '../jobs/components/JobMatchCard'
 import {
+  clearHistoryClientCache,
+  deleteExplorationHistory,
+  fetchExplorationHistory,
+  fetchFavoriteJobs,
   HISTORY_UPDATED_EVENT,
-  loadUserHistory,
-  removeExplorationFromHistory,
-  type UserHistoryData,
-} from './services/historyStorage'
+  type ExplorationHistoryRecord,
+  type FavoriteJobRecord,
+} from './services/historyApi'
 import './HistoryPage.css'
 
 const TABS = [
@@ -44,7 +46,7 @@ const TABS = [
     label: '探索紀錄',
     icon: BookOpen,
     emptyTitle: '尚無個人探索報告紀錄',
-    emptyText: '完成「探索自己」問答並產生 AI 報告後，系統會自動將結果保存在你的帳號中。',
+    emptyText: '完成「探索自己」問答並產生 AI 報告後，系統會自動將結果保存至你的雲端帳號歷程。',
     ctaLabel: '前往探索自己',
     ctaTo: '/explore',
   },
@@ -89,6 +91,7 @@ function formatSavedTime(iso: string): string {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Asia/Taipei',
   })
 }
 
@@ -107,25 +110,38 @@ function formatDuration(seconds: number | null): string {
   return `${seconds.toFixed(1)} 秒`
 }
 
+function formatHistoryError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) return err.message
+  if (err instanceof Error && err.message) return err.message
+  return fallback
+}
+
 export function HistoryPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState<HistoryTab>(() => parseTabParam(searchParams.get('tab')))
   const { status: authStatus, user, pendingAction, requestSignIn } = useAuth()
   const isSigningIn = pendingAction === 'sign-in'
 
-  // 本機探索紀錄與收藏職缺（依 UID 區分）
-  const [historyData, setHistoryData] = useState<UserHistoryData>(() =>
-    loadUserHistory(user?.uid),
-  )
+  // 雲端探索紀錄（Azure Table: ExplorationHistory）
+  const [explorations, setExplorations] = useState<ExplorationHistoryRecord[]>([])
+  const [explorationsLoading, setExplorationsLoading] = useState(false)
+  const [explorationsError, setExplorationsError] = useState<string | null>(null)
+  const [deletingExpId, setDeletingExpId] = useState<string | null>(null)
 
-  // 雲端面試紀錄（Azure Table + Blob Storage）
+  // 雲端收藏職缺（Azure Table: FavoriteJobs）
+  const [favorites, setFavorites] = useState<FavoriteJobRecord[]>([])
+  const [favoritesLoading, setFavoritesLoading] = useState(false)
+  const [favoritesError, setFavoritesError] = useState<string | null>(null)
+
+  // 雲端面試紀錄（Azure Table: InterviewHistory + Blob: interview-audio）
   const [records, setRecords] = useState<InterviewHistoryRecord[]>([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [reloadKey, setReloadKey] = useState(0)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [interviewsLoading, setInterviewsLoading] = useState(false)
+  const [interviewsError, setInterviewsError] = useState<string | null>(null)
+  const [deletingInterviewId, setDeletingInterviewId] = useState<string | null>(null)
   const [audioStates, setAudioStates] = useState<Record<string, AudioLoadState>>({})
   const activeAudioUrls = useRef<Record<string, string>>({})
+
+  const [reloadKey, setReloadKey] = useState(0)
 
   function revokeAllAudioUrls() {
     Object.values(activeAudioUrls.current).forEach(url => URL.revokeObjectURL(url))
@@ -140,39 +156,19 @@ export function HistoryPage() {
     }
   }
 
-  const refreshHistory = useCallback(() => {
-    setHistoryData(loadUserHistory(user?.uid))
-  }, [user?.uid])
-
+  // 登出或切換帳號時，立即清空所有私人紀錄快取並釋放錄音 ObjectURL。
   useEffect(() => {
-    if (authStatus === 'authenticated' && user?.uid) {
-      syncSavedExploreToUserHistory(user.uid)
-      refreshHistory()
-    } else {
-      setHistoryData(loadUserHistory(null))
-    }
-  }, [authStatus, user?.uid, refreshHistory])
-
-  useEffect(() => {
-    const handleUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<{ uid?: string }>).detail
-      if (!detail?.uid || detail.uid === user?.uid) {
-        refreshHistory()
-      }
-    }
-    window.addEventListener(HISTORY_UPDATED_EVENT, handleUpdate)
-    return () => {
-      window.removeEventListener(HISTORY_UPDATED_EVENT, handleUpdate)
-    }
-  }, [user?.uid, refreshHistory])
-
-  // 登出或切換帳號時，立即清空私人面試紀錄快取並釋放錄音 ObjectURL。
-  useEffect(() => {
+    clearHistoryClientCache()
     revokeAllAudioUrls()
+    setExplorations([])
+    setExplorationsError(null)
+    setDeletingExpId(null)
+    setFavorites([])
+    setFavoritesError(null)
     setRecords([])
-    setError(null)
+    setInterviewsError(null)
     setAudioStates({})
-    setDeletingId(null)
+    setDeletingInterviewId(null)
   }, [user?.uid])
 
   useEffect(() => {
@@ -181,16 +177,86 @@ export function HistoryPage() {
     }
   }, [])
 
+  // 載入探索紀錄與收藏職缺（已登入時從 Azure Table 讀取）
+  const loadCloudExplorationsAndFavorites = useCallback(
+    async (uid: string, signal: AbortSignal, forceFavorites: boolean) => {
+      setExplorationsLoading(true)
+      setFavoritesLoading(true)
+      setExplorationsError(null)
+      setFavoritesError(null)
+
+      const [expResult, favResult] = await Promise.allSettled([
+        fetchExplorationHistory(uid, signal),
+        fetchFavoriteJobs(uid, { force: forceFavorites, signal }),
+      ])
+
+      if (signal.aborted) return
+
+      if (expResult.status === 'fulfilled') {
+        setExplorations(expResult.value)
+      } else if (!(expResult.reason instanceof DOMException && expResult.reason.name === 'AbortError')) {
+        setExplorationsError(
+          formatHistoryError(expResult.reason, '無法載入探索紀錄，請稍後再試。'),
+        )
+      }
+      setExplorationsLoading(false)
+
+      if (favResult.status === 'fulfilled') {
+        setFavorites(favResult.value)
+      } else if (!(favResult.reason instanceof DOMException && favResult.reason.name === 'AbortError')) {
+        setFavoritesError(
+          formatHistoryError(favResult.reason, '無法載入收藏職缺，請稍後再試。'),
+        )
+      }
+      setFavoritesLoading(false)
+    },
+    [],
+  )
+
+  useEffect(() => {
+    if (authStatus !== 'authenticated' || !user?.uid) {
+      setExplorationsLoading(false)
+      setFavoritesLoading(false)
+      return
+    }
+
+    const controller = new AbortController()
+    void loadCloudExplorationsAndFavorites(user.uid, controller.signal, reloadKey > 0)
+
+    return () => {
+      controller.abort()
+    }
+  }, [authStatus, user?.uid, reloadKey, loadCloudExplorationsAndFavorites])
+
+  // 同頁面收藏卡片取消收藏時，即時同步列表
+  useEffect(() => {
+    const uid = user?.uid
+    if (!uid) return
+    const handleUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ uid?: string }>).detail
+      if (!detail?.uid || detail.uid === uid) {
+        void fetchFavoriteJobs(uid)
+          .then(setFavorites)
+          .catch(() => undefined)
+      }
+    }
+    window.addEventListener(HISTORY_UPDATED_EVENT, handleUpdate)
+    return () => {
+      window.removeEventListener(HISTORY_UPDATED_EVENT, handleUpdate)
+    }
+  }, [user?.uid])
+
+  // 載入面試紀錄（切換至面試紀錄分頁或重整時）
   useEffect(() => {
     if (tab !== 'interviews' || !user) {
-      setLoading(false)
+      setInterviewsLoading(false)
       return
     }
 
     const controller = new AbortController()
     let active = true
-    setLoading(true)
-    setError(null)
+    setInterviewsLoading(true)
+    setInterviewsError(null)
 
     void fetchInterviewHistory(controller.signal)
       .then(items => {
@@ -198,11 +264,11 @@ export function HistoryPage() {
       })
       .catch(err => {
         if (active && !(err instanceof DOMException && err.name === 'AbortError')) {
-          setError(describeInterviewError(err).message)
+          setInterviewsError(describeInterviewError(err).message)
         }
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active) setInterviewsLoading(false)
       })
 
     return () => {
@@ -214,6 +280,23 @@ export function HistoryPage() {
   function selectTab(next: HistoryTab) {
     setTab(next)
     setSearchParams(next === 'explorations' ? {} : { tab: next }, { replace: true })
+  }
+
+  async function handleDeleteExploration(recordId: string) {
+    if (!user?.uid || deletingExpId) return
+    if (!window.confirm('確定要刪除這筆探索報告紀錄嗎？刪除後無法復原。')) {
+      return
+    }
+    setDeletingExpId(recordId)
+    setExplorationsError(null)
+    try {
+      await deleteExplorationHistory(user.uid, recordId)
+      setExplorations(prev => prev.filter(item => item.id !== recordId))
+    } catch (err) {
+      setExplorationsError(formatHistoryError(err, '刪除探索紀錄失敗，請稍後再試。'))
+    } finally {
+      setDeletingExpId(null)
+    }
   }
 
   async function handleLoadAudio(attemptId: string) {
@@ -245,13 +328,13 @@ export function HistoryPage() {
   }
 
   async function handleDeleteInterview(attemptId: string) {
-    if (deletingId) return
+    if (deletingInterviewId) return
     if (!window.confirm('確定要刪除這筆面試紀錄嗎？若已保存錄音檔也會一併刪除，無法復原。')) {
       return
     }
 
-    setDeletingId(attemptId)
-    setError(null)
+    setDeletingInterviewId(attemptId)
+    setInterviewsError(null)
     try {
       await deleteInterviewHistory(attemptId)
       revokeAudioUrl(attemptId)
@@ -262,17 +345,17 @@ export function HistoryPage() {
         return next
       })
     } catch (err) {
-      setError(describeInterviewError(err).message)
+      setInterviewsError(describeInterviewError(err).message)
     } finally {
-      setDeletingId(null)
+      setDeletingInterviewId(null)
     }
   }
 
   const currentTabMeta = TABS.find(item => item.id === tab)!
 
   const getTabCount = (id: HistoryTab): number => {
-    if (id === 'explorations') return historyData.explorations.length
-    if (id === 'favorites') return historyData.favorites.length
+    if (id === 'explorations') return explorations.length
+    if (id === 'favorites') return favorites.length
     return records.length
   }
 
@@ -302,7 +385,7 @@ export function HistoryPage() {
                 {user.displayName || '已登入使用者'} 的專屬準備檔案
               </p>
               <p className="history-account-bar__sub">
-                所有探索報告、收藏職缺與面試練習皆依帳號隔離保存
+                探索報告、收藏職缺與面試練習皆依帳號隔離保存於雲端，僅限本人存取
               </p>
             </div>
           </div>
@@ -384,10 +467,49 @@ export function HistoryPage() {
         </section>
       )}
 
-      {/* 狀態 4：已登入 — 分頁 A：探索紀錄 */}
+      {/* 狀態 4：已登入 — 分頁 A：探索紀錄（Azure Table: ExplorationHistory） */}
       {authStatus === 'authenticated' && tab === 'explorations' && (
-        <>
-          {historyData.explorations.length === 0 ? (
+        <section className="history-interviews" aria-live="polite">
+          <div className="history-toolbar">
+            <div>
+              <h2>探索紀錄</h2>
+              <p className="small muted">儲存於雲端個人歷程，可跨裝置回顧與刪除</p>
+            </div>
+            <div className="history-toolbar-actions">
+              <button
+                type="button"
+                className="button login-button"
+                disabled={explorationsLoading}
+                onClick={() => setReloadKey(value => value + 1)}
+              >
+                <RefreshCw size={16} aria-hidden="true" />
+                重新整理
+              </button>
+              <Link className="button primary" to="/explore">
+                <BookOpen size={16} aria-hidden="true" />
+                前往探索自己
+              </Link>
+            </div>
+          </div>
+
+          {explorationsError && (
+            <div className="panel history-alert" role="alert">
+              <p>{explorationsError}</p>
+              <button
+                type="button"
+                className="button login-button"
+                onClick={() => setReloadKey(value => value + 1)}
+              >
+                重試載入
+              </button>
+            </div>
+          )}
+
+          {explorationsLoading ? (
+            <section className="empty-state panel">
+              <p role="status">正在載入你的探索紀錄…</p>
+            </section>
+          ) : explorations.length === 0 ? (
             <section className="empty-state panel">
               <div className="empty-icon">
                 <BookOpen size={30} strokeWidth={1.5} />
@@ -401,7 +523,7 @@ export function HistoryPage() {
             </section>
           ) : (
             <div className="history-list">
-              {historyData.explorations.map(record => {
+              {explorations.map(record => {
                 const { result } = record
                 return (
                   <article key={record.id} className="history-card panel">
@@ -424,13 +546,12 @@ export function HistoryPage() {
                       <button
                         type="button"
                         className="history-card__delete"
-                        onClick={() =>
-                          removeExplorationFromHistory(user?.uid, record.id)
-                        }
+                        disabled={deletingExpId === record.id}
+                        onClick={() => { void handleDeleteExploration(record.id) }}
                         title="刪除此筆探索紀錄"
                       >
                         <Trash2 size={14} aria-hidden="true" />
-                        <span>刪除</span>
+                        <span>{deletingExpId === record.id ? '刪除中…' : '刪除'}</span>
                       </button>
                     </div>
 
@@ -519,13 +640,52 @@ export function HistoryPage() {
               })}
             </div>
           )}
-        </>
+        </section>
       )}
 
-      {/* 狀態 4：已登入 — 分頁 B：收藏職缺 */}
+      {/* 狀態 4：已登入 — 分頁 B：收藏職缺（Azure Table: FavoriteJobs） */}
       {authStatus === 'authenticated' && tab === 'favorites' && (
-        <>
-          {historyData.favorites.length === 0 ? (
+        <section className="history-interviews" aria-live="polite">
+          <div className="history-toolbar">
+            <div>
+              <h2>收藏職缺</h2>
+              <p className="small muted">儲存於雲端個人收藏，含當時的職缺快照與適配診斷</p>
+            </div>
+            <div className="history-toolbar-actions">
+              <button
+                type="button"
+                className="button login-button"
+                disabled={favoritesLoading}
+                onClick={() => setReloadKey(value => value + 1)}
+              >
+                <RefreshCw size={16} aria-hidden="true" />
+                重新整理
+              </button>
+              <Link className="button primary" to="/jobs">
+                <Compass size={16} aria-hidden="true" />
+                探索更多職缺
+              </Link>
+            </div>
+          </div>
+
+          {favoritesError && (
+            <div className="panel history-alert" role="alert">
+              <p>{favoritesError}</p>
+              <button
+                type="button"
+                className="button login-button"
+                onClick={() => setReloadKey(value => value + 1)}
+              >
+                重試載入
+              </button>
+            </div>
+          )}
+
+          {favoritesLoading ? (
+            <section className="empty-state panel">
+              <p role="status">正在載入你的收藏職缺…</p>
+            </section>
+          ) : favorites.length === 0 ? (
             <section className="empty-state panel">
               <div className="empty-icon">
                 <Bookmark size={30} strokeWidth={1.5} />
@@ -539,7 +699,7 @@ export function HistoryPage() {
             </section>
           ) : (
             <div className="history-list">
-              {historyData.favorites.map(fav => (
+              {favorites.map(fav => (
                 <div key={fav.jobId} className="history-fav-item">
                   <div className="history-fav-item__stamp">
                     <Clock size={13} aria-hidden="true" />
@@ -555,7 +715,7 @@ export function HistoryPage() {
               ))}
             </div>
           )}
-        </>
+        </section>
       )}
 
       {/* 狀態 4：已登入 — 分頁 C：面試紀錄（Azure Table + Blob Storage） */}
@@ -572,7 +732,7 @@ export function HistoryPage() {
               <button
                 type="button"
                 className="button login-button"
-                disabled={loading}
+                disabled={interviewsLoading}
                 onClick={() => setReloadKey(value => value + 1)}
               >
                 <RefreshCw size={16} aria-hidden="true" />
@@ -585,9 +745,9 @@ export function HistoryPage() {
             </div>
           </div>
 
-          {error && (
+          {interviewsError && (
             <div className="panel history-alert" role="alert">
-              <p>{error}</p>
+              <p>{interviewsError}</p>
               <button
                 type="button"
                 className="button login-button"
@@ -598,7 +758,7 @@ export function HistoryPage() {
             </div>
           )}
 
-          {loading ? (
+          {interviewsLoading ? (
             <section className="empty-state panel">
               <p role="status">正在載入你的面試紀錄…</p>
             </section>
@@ -643,11 +803,11 @@ export function HistoryPage() {
                       <button
                         type="button"
                         className="button login-button history-delete-button"
-                        disabled={deletingId === record.attempt_id}
+                        disabled={deletingInterviewId === record.attempt_id}
                         onClick={() => { void handleDeleteInterview(record.attempt_id) }}
                       >
                         <Trash2 size={15} aria-hidden="true" />
-                        {deletingId === record.attempt_id ? '刪除中…' : '刪除'}
+                        {deletingInterviewId === record.attempt_id ? '刪除中…' : '刪除'}
                       </button>
                     </header>
 

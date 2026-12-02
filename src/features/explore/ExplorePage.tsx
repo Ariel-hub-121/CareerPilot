@@ -17,7 +17,7 @@ import { PageHeading } from '../../shared/PageHeading'
 import { FeaturePlaceholder } from '../../shared/FeaturePlaceholder'
 import { ApiError } from '../../services/api'
 import { useAuth } from '../auth/AuthProvider'
-import { saveExplorationToHistory } from '../history/services/historyStorage'
+import { saveExplorationHistory } from '../history/services/historyApi'
 import { QuestionCard } from './components/QuestionCard'
 import { DIMENSIONS, EXTRA_QUESTIONS, QUESTIONS } from './data/questions'
 import { analyzeExploreAnswers } from './services/exploreApi'
@@ -164,7 +164,9 @@ export function ExplorePage() {
     try {
       const result = await analyzeExploreAnswers(targetQuestions, targetAnswers)
       if (currentUid) {
-        saveExplorationToHistory(currentUid, result)
+        void saveExplorationHistory(currentUid, result).catch(() => {
+          // 歷程雲端同步失敗不阻斷當下報告顯示；重新整理後仍會保留本機暫存
+        })
       }
       setState((prev) => ({ ...prev, stage: 'summary', analysisResult: result }))
     } catch (error) {
