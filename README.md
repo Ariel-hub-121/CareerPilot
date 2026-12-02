@@ -4,7 +4,7 @@
 
 前端使用 **React + TypeScript + Vite**，後端使用 **Node.js + TypeScript + Azure Functions v4**。前後端在同一個版本庫中，各自維護套件與啟動指令。
 
-目前已實作 Firebase Google 登入／登出與登入狀態監聽、後端的 `GET /api/health`、**F1 探索問答與個人亮點報告**（含 5 維度 20 題題庫、示範模式整理、`localStorage` v2 暫存與具 Firebase ID token 驗證的 `POST /api/explore/analyze`）、**F2 職缺媒合與截止日工具**（含可解釋職缺媒合介面、自訂 JD 健檢 API 與日期狀態判定），以及 **F3 模擬面試**（已加入題庫、抽題 API、錄音、Azure Speech 即時辨識與逐字稿校正、回饋介面與評估規範／Prompt 組合程式，尚未完成個人紀錄保存）。詳細說明見 [F1 探索說明](docs/explore.md)、[F2 職缺基礎說明](docs/jobs-matching.md) 與 [F3 評估規範](docs/interview-evaluation-rules.md)。Firebase 實際登入與瀏覽器端 API 連線，仍須依本機設定進行驗證。
+目前已實作 Firebase Google 登入／登出與登入狀態監聽、後端的 `GET /api/health`、**F1 探索問答與個人亮點報告**（含 5 維度 20 題題庫、示範模式整理、`localStorage` v2 暫存與具 Firebase ID token 驗證的 `POST /api/explore/analyze`）、**F2 職缺媒合與截止日工具**（含可解釋職缺媒合介面、自訂 JD 健檢 API 與日期狀態判定）、**F3 模擬面試**（題庫與抽題 API、限時錄音、Azure Speech 即時辨識、逐字稿校正、AI 回饋評估與個人面試紀錄保存），以及 **H1 我的歷程（面試紀錄分頁）**（透過經驗證的 Firebase UID 隔離讀取 Azure Table Storage 文字紀錄與經同意保存於私有 Azure Blob Storage 的錄音檔，支援播放、刪除與登出清空快取）。詳細說明見 [F1 探索說明](docs/explore.md)、[F2 職缺基礎說明](docs/jobs-matching.md)、[F3 評估規範](docs/interview-evaluation-rules.md) 與 [Azure 部署指南](docs/azure-deployment.md)。Firebase 實際登入與瀏覽器端 API 連線，仍須依本機設定進行驗證。
 
 ## 快速開始
 
@@ -126,64 +126,60 @@ Speech Token 的有效期約 10 分鐘，後端從送出換取請求時起算到
 
 執行 `npm run test:media` 可驗證即時結果、停止後才回來的最後一句、手動與倒數停止後的逐字稿顯示，以及重新錄音與錯誤處理。這些自動測試使用模擬麥克風與 SDK；真實麥克風、登入及瀏覽器權限依上述步驟另行驗收。
 
-### 4. 啟動前後端
+#### 面試紀錄與錄音儲存設定（Azure Table + 私有 Blob Storage）
 
-開啟兩個終端機，開發期間都保持執行。停止各自的伺服器時按 Ctrl+C。
+F3 面試紀錄與 H1「我的歷程 → 面試紀錄」採用後端驗證 Firebase ID Token 取得 `uid`，並直接複用 Azure Storage（Table + 私有 Blob）保存個人資料：
 
-**終端機 A：在專案根目錄啟動後端。**
+- **環境變數**：`HISTORY_STORAGE_CONNECTION_STRING`（留空時自動回退使用 `AzureWebJobsStorage`；本機設為 `UseDevelopmentStorage=true` 搭配 Azurite）。
+- **文字紀錄**：存於 Azure Table Storage `InterviewHistory`（`PartitionKey = uid`、`RowKey = attempt_id`），保存題目與規準快照、回合設定、原始／確認逐字稿、AI 回饋、練習日期與實際錄音時長（無錄音存 `null`）。
+- **錄音保存**：預設**關閉**；僅於使用者明確勾選同意（帶 `X-Audio-Consent` 標頭）時才上傳至私有 Blob Container `interview-audio/{uid}/{attempt_id}.audio`（限制 `audio/*`、上限 10MB）。播放時透過後端驗 Token 串流回傳，不產生公開網址。
+- **30 天到期清理**：上線後請在 Azure Portal → Storage Account → **Lifecycle management** 新增規則，設定 `interview-audio/` 前綴的 Base blobs 超過 30 天自動刪除；後端讀取時亦會比對到期時間並對已過期音檔回傳 `410`。
+- **後端路由**：`GET / POST /api/interview/history`、`DELETE /api/interview/history/{attemptId}`、`GET / POST /api/interview/history/{attemptId}/audio`。
 
-```sh
-cd backend
-npm start
-```
+### 4. 啟動前後端（本機開發開三個終端機）
 
-`prestart` 會先執行 TypeScript 編譯，再由 `func start` 載入 `dist/index.js`。應看到：
+本機完整開發（含面試錄音 Speech Token、AI 評估限流與面試紀錄儲存）請開啟**三個終端機**並保持執行（停止各自服務按 Ctrl+C）：
 
-```text
-health: [GET] http://localhost:7071/api/health
-```
-
-若 PATH 尚未更新，但 MSI 版已安裝，可在 `backend` 目錄用 PowerShell 啟動：
-
-```powershell
-npm run build
-& "$env:ProgramFiles\Microsoft\Azure Functions Core Tools\func.exe" start
-```
-
-**終端機 B：在專案根目錄啟動前端。**
-
-```sh
-npm run dev
-```
-
-終端機顯示啟動成功後，開啟 http://127.0.0.1:5173 。目前固定使用 5173 埠號，埠號被占用時會停止啟動。修改後端 TypeScript 後，停止後端並重新執行 `npm start`，讓編譯結果生效；目前沒有設定後端熱重載。
-
-#### 面試頁與 Azure Speech 啟動步驟
-
-若要讓模擬面試頁、Azure Speech 逐字稿與 AI 評估正常運作，除前端（`npm run dev`）外，還需補齊以下啟動與操作步驟：
-
-1. **啟動 Azurite（包含 Table 服務）**
-   - `backend/local.settings.json` 設定了 `"AzureWebJobsStorage": "UseDevelopmentStorage=true"`，而 `backend/src/azure/speechRateLimit.ts`（及 AI 評估限流 `backend/src/features/interview/evaluation-rate-limit.ts`）需要連線到 Azurite Table。
-   - 若沒有開啟 Azurite，載入題型與抽題會正常，但**開始錄音要取得 Speech Token 時會報錯（`503` 語音授權暫時無法使用）**。
-   - 可在 VS Code 開啟 Azurite Table Service，或另開終端機執行：
+1. **終端機 A：啟動 Azurite（提供本機 Table + Blob 儲存體）**
 
    ```powershell
    npx azurite
    ```
 
-2. **啟動 Azure Functions 後端（port 7071）**
+2. **終端機 B：啟動 Azure Functions 後端（port 7071）**
 
-   ```powershell
-   cd backend
-   npm start
+   ```sh
+   cd backend && npm start
    ```
 
-   - 若後端未啟動，模擬面試頁會顯示「目前無法連線至面試服務，請稍後再試。」。
-   - 啟動後確認終端機出現 `interviewTypes`、`drawInterviewQuestion`、`speechToken`（以及 `evaluateInterview`、`health`）等路由，再回瀏覽器按「重新載入題型」或重新整理頁面即可。
+   `prestart` 會先執行 TypeScript 編譯，再由 `func start` 載入 `dist/index.js`。啟動後應看到 `health`、`interviewTypes`、`drawInterviewQuestion`、`speechToken`、`evaluateInterview`、`interviewHistory`、`interviewHistoryItem`、`interviewHistoryAudio` 等路由。
 
-3. **開始錄音前的頁面條件**
+   若 PATH 尚未更新，但 MSI 版已安裝，可在 `backend` 目錄用 PowerShell 啟動：
+
+   ```powershell
+   npm run build
+   & "$env:ProgramFiles\Microsoft\Azure Functions Core Tools\func.exe" start
+   ```
+
+3. **終端機 C：在專案根目錄啟動前端（port 5173）**
+
+   ```sh
+   npm run dev
+   ```
+
+   終端機顯示啟動成功後，開啟 http://127.0.0.1:5173 。目前固定使用 5173 埠號，埠號被占用時會停止啟動。修改後端 TypeScript 後，停止後端並重新執行 `npm start`，讓編譯結果生效；目前沒有設定後端熱重載。
+
+#### 面試頁、Azure Speech 與個人紀錄驗收條件
+
+1. **確認 Azurite 已開啟（含 Blob 與 Table 服務）**
+   - `backend/local.settings.json` 設定 `"AzureWebJobsStorage": "UseDevelopmentStorage=true"` 時，限流（`speechRateLimit.ts`、`evaluation-rate-limit.ts`）與面試紀錄儲存（`history.storage.ts`）皆依賴 Azurite。
+   - 若沒有開啟 Azurite，載入題型與抽題會正常，但**取得 Speech Token、AI 評估或儲存／讀取面試紀錄會回報 `503`**。
+2. **確認後端路由載入完成**
+   - 若後端未啟動，模擬面試頁會顯示「目前無法連線至面試服務，請稍後再試。」。
+   - 啟動後確認終端機出現 `interviewTypes`、`drawInterviewQuestion`、`speechToken`、`evaluateInterview`、`interviewHistory`、`interviewHistoryItem`、`interviewHistoryAudio` 與 `health` 路由。
+3. **開始錄音與保存紀錄前的頁面條件**
    - 網址使用 `http://127.0.0.1:5173` 或 `http://localhost:5173`（符合 `backend/local.settings.json` 的 CORS 與瀏覽器麥克風權限限制）。
-   - 先登入 Google／Firebase 帳號，再抽題並開始錄音（`POST /api/speech/token` 會強制驗證 Firebase ID Token）。
+   - 先登入 Google／Firebase 帳號，再進行錄音辨識、取得 AI 回饋或保存／檢視個人面試紀錄（相關 API 皆強制驗證 Firebase ID Token）。
 
 ### 5. 測試健康檢查與前端 API 呼叫
 
@@ -221,7 +217,7 @@ await (await import('/src/services/api.ts')).apiRequest('health')
 | 情境                                                                                | 需要執行的指令或操作                                    |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | 每位組員首次取得專案                                                                | 完成上方步驟 1～5。                                     |
-| 同一份專案，隔天繼續開發                                                            | 根目錄執行 `npm run dev`，另一個終端機在 `backend` 執行 `npm start`。 |
+| 同一份專案，隔天繼續開發                                                            | 開三個終端機分別執行：`npx azurite`、`cd backend && npm start`、`npm run dev`。 |
 | 切換 branch，套件清單沒有變更                                                       | 重啟前後端，不必重裝套件。                              |
 | 切換 branch、pull 或 merge 後，有套件變更                                            | 前端變更在根目錄執行 `npm ci`；後端變更執行 `npm --prefix backend ci`。 |
 | 不確定目前套件是否符合分支                                                          | 可重新執行 `npm ci`，依目前分支的 lockfile 重裝套件。 |
@@ -352,9 +348,13 @@ src/
 │   │   ├── types/              # JobPosting、JobSourceId、DeadlineKind、PostingStatus
 │   │   └── utils/              # deadline.ts（西元／民國年解析與台北時區狀態判定）
 │   ├── interview/
-│   │   └── InterviewPage.tsx   # F3 模擬面試設定與占位頁
+│   │   ├── InterviewPage.tsx   # F3 模擬面試（抽題、錄音、逐字稿校正、AI 回饋與歷程保存）
+│   │   ├── interview.api.ts    # 題型、抽題與 AI 評估 API 呼叫
+│   │   ├── interviewHistory.api.ts # 面試文字紀錄與私有錄音檔 CRUD API 呼叫
+│   │   ├── components/         # AudioRecorder、TranscriptEditor、FeedbackPanel 等元件
+│   │   └── hooks/              # 倒數、錄音、Speech 辨識、逐字稿與 AI 評估 Hooks
 │   ├── history/
-│   │   └── HistoryPage.tsx     # H1 我的歷程分類與空白狀態
+│   │   └── HistoryPage.tsx     # H1 我的歷程（面試紀錄列表、錄音播放、刪除與登出清快取）
 │   └── auth/
 │       ├── AuthProvider.tsx    # 登入狀態、載入狀態、錯誤與重複操作處理
 │       └── auth.ts             # Google 登入、登出、狀態監聽及取得 ID token
@@ -383,15 +383,25 @@ backend/
 └── src/
     ├── index.ts                # 載入並註冊 API
     ├── azure/
-    │   └── openai.ts           # 共用 Azure OpenAI 連線設定
+    │   ├── openai.ts           # 共用 Azure OpenAI 連線設定
+    │   ├── speech.ts           # Azure Speech 短效 Token 換取
+    │   ├── speechRateLimit.ts  # Speech Token Table Storage 限流
+    │   └── speechToken.api.ts  # POST /api/speech/token
     ├── azure-functions/        # 共用 HTTP API 入口
     │   └── health.ts           # GET /api/health
     ├── features/               # 各功能 API 與業務邏輯
     │   ├── explore/
     │   │   ├── api.ts          # POST /api/explore/analyze（含 Firebase ID token 驗證）
     │   │   └── explore.ts      # F1 請求驗證、Prompt 與 Structured Output 整理
+    │   ├── jobs/
+    │   │   ├── api.ts          # POST /api/jobs/match、POST /api/jobs/analyze-jd
+    │   │   └── jobs.ts         # F2 職缺媒合與自訂 JD 健檢邏輯
     │   └── interview/
-    │       ├── api.ts          # 題型查詢與抽題 API
+    │       ├── api.ts          # GET /api/interview/types、POST /api/interview/questions/draw
+    │       ├── evaluation.api.ts # POST /api/interview/evaluate（含 Firebase 驗證與限流）
+    │       ├── evaluation.ts   # AI 面試評估與原句引文核對
+    │       ├── history.api.ts  # 面試紀錄與錄音檔 CRUD HTTP API（強制 Firebase 驗證）
+    │       ├── history.storage.ts # Azure Table + 私有 Blob Storage 存取封裝
     │       └── interview-prompt.ts # 驗證評估輸入並組合 Prompt
     └── data/
         ├── interview-bank.json # 合併題庫：題目、題型、規準、來源與發布清單
@@ -422,11 +432,11 @@ index.html
 
 功能頁需要呼叫後端時，可透過 `src/services/api.ts` 的 `apiRequest<T>(path, options, token)` 發送請求。API 基底網址由 `src/config/app-config.ts` 讀取 `VITE_API_BASE_URL`。例如 `apiRequest('health')` 會呼叫本機的 `http://localhost:7071/api/health`；不要在 path 再加一次 `/api`。
 
-`token` 參數可傳入 `src/features/auth/auth.ts` 取得的 Firebase ID token，請求工具會加入 Bearer header。目前 Speech Token API、F1 `POST /api/explore/analyze` 與 F2 職缺分析 API 已強制於後端驗證 Firebase ID token（需設定 `FIREBASE_PROJECT_ID`）；其他私人 API 仍需各自加入驗證，前端登入不等於所有後端 API 都已授權。
+`token` 參數可傳入 `src/features/auth/auth.ts` 取得的 Firebase ID token，請求工具會加入 Bearer header。目前 Speech Token API、F1 `POST /api/explore/analyze`、F2 職缺分析 API、F3 `POST /api/interview/evaluate` 以及面試歷程 API（`/api/interview/history*`）皆已強制於後端驗證 Firebase ID token（需設定 `FIREBASE_PROJECT_ID`）；未來新增私人 API 時亦須各自加入驗證。
 
 API 未設定時會拋出 `NOT_CONFIGURED`，不回傳假成功。`T` 是呼叫端型別，正式串接時仍需驗證回應內容。
 
-根目錄 `src/` 內的 `services/` 都是前端程式。Azure AI 呼叫、Firebase ID token 的後端驗證與 Firebase Admin 操作由 `backend/` 負責。健康檢查目前是唯一已註冊的 API，沒有提供面試評估或個人資料存取。
+根目錄 `src/` 內的 `services/` 都是前端程式。Azure AI 呼叫、Firebase ID token 的後端驗證、限流與個人面試資料（Azure Table + 私有 Blob Storage）存取由 `backend/` 負責。
 
 ## 開發與協作指南
 

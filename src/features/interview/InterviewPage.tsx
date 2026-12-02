@@ -1,18 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Check,
   Clock3,
   Dice5,
+  LogIn,
   RotateCcw,
+  Save,
   Sparkles,
+  Upload,
 } from 'lucide-react'
 import { PageHeading } from '../../shared/PageHeading'
 import type { InterviewDuration } from '../../types/domain'
+import { useAuth } from '../auth/AuthProvider'
 import {
   describeInterviewError,
   drawInterviewQuestion,
   fetchInterviewTypes,
 } from './interview.api'
+import {
+  AUDIO_CONSENT_VERSION,
+  saveInterviewHistory,
+  uploadInterviewAudio,
+} from './interviewHistory.api'
 import type {
   DrawQuestionRequest,
   DrawQuestionResponse,
@@ -42,10 +52,13 @@ export function InterviewPage() {
   const [duration, setDuration] =
     useState<InterviewDuration>(120)
 
+  const { user, requestSignIn } = useAuth()
   const [result, setResult] =
     useState<DrawQuestionResponse | null>(null)
   const [drawMode, setDrawMode] =
     useState<'type' | 'random' | null>(null)
+  const [lastSelectionMode, setLastSelectionMode] =
+    useState<'manual' | 'random'>('manual')
   const [drawError, setDrawError] =
     useState<InterviewUiError | null>(null)
 
@@ -54,6 +67,16 @@ export function InterviewPage() {
   const [answerMode, setAnswerMode] = useState<'audio' | 'text'>('audio')
   const [answeredIds, setAnsweredIds] = useState<string[]>([])
   const [speechEnabled, setSpeechEnabled] = useState(true)
+  // 錄音保存預設關閉，僅於使用者明確勾選同意後才上傳至私有 Blob Storage。
+  const [saveAudioConsent, setSaveAudioConsent] = useState(false)
+  const [saveState, setSaveState] = useState<
+    | { status: 'idle' }
+    | { status: 'saving_text' }
+    | { status: 'uploading_audio'; attemptId: string }
+    | { status: 'saved'; attemptId: string; audioStatus: 'not_saved' | 'saved'; expiresAt: string | null }
+    | { status: 'audio_failed'; attemptId: string; message: string }
+    | { status: 'error'; message: string; needAuth?: boolean }
+  >({ status: 'idle' })
   const stopRecording = useRef<() => void>(() => undefined)
   const countdown = useCountdown(duration, () => stopRecording.current())
   const speech = useSpeechRecognition(() => stopRecording.current())
@@ -127,6 +150,10 @@ export function InterviewPage() {
   }, [reloadKey])
 
   useEffect(() => {
+    setSaveState({ status: 'idle' })
+  }, [user?.uid])
+
+  useEffect(() => {
     return () => {
       drawController.current?.abort()
     }
@@ -193,10 +220,13 @@ export function InterviewPage() {
 
       setResult(next)
       setSelectedType(next.type.type_id)
+      setLastSelectionMode(mode === 'random' ? 'random' : 'manual')
       recorder.reset()
       speech.reset()
       countdown.reset()
       editor.reset()
+      setSaveAudioConsent(false)
+      setSaveState({ status: 'idle' })
     } catch (error) {
       if (!controller.signal.aborted) {
         setDrawError(describeInterviewError(error))
@@ -230,13 +260,139 @@ export function InterviewPage() {
     setResult(null)
     editor.reset()
     setDrawError(null)
+    setSaveAudioConsent(false)
+    setSaveState({ status: 'idle' })
   }
 
   function startRecording() {
     if (!result || answerMode !== 'audio' || drawing.current || mediaBusy || recorder.isActive()) return
     if ((recorder.recording || draft.trim()) && !window.confirm('開始錄音會清除本題先前的錄音與文字，確定繼續嗎？')) return
     countdown.reset()
+    setSaveState({ status: 'idle' })
     void recorder.start()
+  }
+
+  const currentAttemptId = editor.analysisInput?.attempt_id ?? null
+  const matchingRecording =
+    recorder.recording && currentAttemptId && recorder.recording.attemptId === currentAttemptId
+      ? recorder.recording
+      : null
+  const isSavingHistory =
+    saveState.status === 'saving_text' || saveState.status === 'uploading_audio'
+
+  async function handleSaveToHistory() {
+    if (!result || !editor.analysisInput || !editor.transcript || isSavingHistory || mediaBusy || isDrawing) {
+      return
+    }
+    if (!user) {
+      setSaveState({
+        status: 'error',
+        message: '請先登入 Google 帳號，再將本次練習保存至我的歷程（目前逐字稿與錄音會保留）。',
+        needAuth: true,
+      })
+      return
+    }
+
+    const attemptId = editor.analysisInput.attempt_id
+    const willUploadAudio = saveAudioConsent && matchingRecording !== null
+    setSaveState({ status: 'saving_text' })
+
+    try {
+      await saveInterviewHistory({
+        attempt_id: attemptId,
+        selection_mode: lastSelectionMode,
+        selected_seconds: duration,
+        input_source:
+          editor.transcript.source === 'azure_speech' || matchingRecording !== null
+            ? 'speech'
+            : 'typed',
+        recording_duration_seconds: matchingRecording ? matchingRecording.durationSeconds : null,
+        question_snapshot: {
+          ...result.question,
+          type_name: result.type.name,
+          rubric: result.rubric,
+        },
+        transcript: {
+          raw_text: editor.transcript.raw_text,
+          confirmed_text: editor.analysisInput.confirmed_text,
+          version: editor.analysisInput.transcript_version,
+        },
+        feedback: editor.feedback?.status === 'valid' ? editor.feedback : null,
+        audio_consent_version: willUploadAudio ? AUDIO_CONSENT_VERSION : null,
+      })
+    } catch (error) {
+      const uiError = describeInterviewError(error)
+      setSaveState({
+        status: 'error',
+        message: uiError.message,
+        needAuth: uiError.code === 'AUTH_REQUIRED',
+      })
+      return
+    }
+
+    if (!willUploadAudio || !matchingRecording) {
+      setSaveState({
+        status: 'saved',
+        attemptId,
+        audioStatus: 'not_saved',
+        expiresAt: null,
+      })
+      return
+    }
+
+    setSaveState({ status: 'uploading_audio', attemptId })
+    try {
+      const uploaded = await uploadInterviewAudio(
+        attemptId,
+        matchingRecording.blob,
+        AUDIO_CONSENT_VERSION,
+      )
+      setSaveState({
+        status: 'saved',
+        attemptId,
+        audioStatus: 'saved',
+        expiresAt: uploaded.expires_at,
+      })
+    } catch (error) {
+      const uiError = describeInterviewError(error)
+      setSaveState({
+        status: 'audio_failed',
+        attemptId,
+        message: `文字紀錄與回饋已保存，但錄音上傳失敗：${uiError.message}`,
+      })
+    }
+  }
+
+  async function handleRetryAudioUpload() {
+    if (
+      saveState.status !== 'audio_failed' ||
+      !matchingRecording ||
+      matchingRecording.attemptId !== saveState.attemptId
+    ) {
+      return
+    }
+    const attemptId = saveState.attemptId
+    setSaveState({ status: 'uploading_audio', attemptId })
+    try {
+      const uploaded = await uploadInterviewAudio(
+        attemptId,
+        matchingRecording.blob,
+        AUDIO_CONSENT_VERSION,
+      )
+      setSaveState({
+        status: 'saved',
+        attemptId,
+        audioStatus: 'saved',
+        expiresAt: uploaded.expires_at,
+      })
+    } catch (error) {
+      const uiError = describeInterviewError(error)
+      setSaveState({
+        status: 'audio_failed',
+        attemptId,
+        message: `文字紀錄與回饋已保存，但錄音上傳失敗：${uiError.message}`,
+      })
+    }
   }
 
   return (
@@ -528,6 +684,105 @@ export function InterviewPage() {
           duration_seconds: recorder.recording.durationSeconds,
           speech_rate_chars_per_minute: speech.speechRateCharsPerMinute,
         } : null} />
+
+      {result && editor.analysisInput && (
+        <section className="panel interview-save-panel" aria-live="polite">
+          <span className="pill subtle">個人紀錄保存</span>
+          <h2>儲存本次練習至我的歷程</h2>
+          <p className="small muted">
+            會依你登入的 Firebase 帳號隔離保存：題目快照、回合資訊、逐字稿、實際錄音時長與 AI 回饋。
+            {editor.feedback?.status !== 'valid' && '（你也可以先取得 AI 回饋後再儲存。）'}
+          </p>
+
+          {matchingRecording ? (
+            <div className="interview-consent-box">
+              <label className="speech-toggle">
+                <input
+                  type="checkbox"
+                  checked={saveAudioConsent}
+                  disabled={isSavingHistory}
+                  onChange={event => setSaveAudioConsent(event.target.checked)}
+                />
+                儲存錄音檔至我的歷程（私有保存，最長 30 天後自動刪除）
+              </label>
+              <p className="small muted">
+                {saveAudioConsent
+                  ? '已勾選同意：錄音檔將以私有方式保存於雲端儲存體，僅本人登入後可播放，最長保留 30 天。'
+                  : '預設不保存錄音檔：僅保存文字逐字稿、錄音時長與 AI 回饋。'}
+              </p>
+            </div>
+          ) : (
+            <p className="small muted">本次為文字作答或無錄音檔，僅保存文字紀錄與回饋。</p>
+          )}
+
+          <div className="interview-save-actions">
+            <button
+              type="button"
+              className="button primary"
+              disabled={isSavingHistory || mediaBusy || isDrawing}
+              onClick={() => { void handleSaveToHistory() }}
+            >
+              <Save size={17} aria-hidden="true" />
+              {saveState.status === 'saving_text'
+                ? '正在保存文字紀錄…'
+                : saveState.status === 'uploading_audio'
+                  ? '正在上傳錄音檔…'
+                  : saveState.status === 'saved' && saveState.attemptId === currentAttemptId
+                    ? '更新我的歷程'
+                    : '儲存至我的歷程'}
+            </button>
+
+            {saveState.status === 'audio_failed' && matchingRecording?.attemptId === saveState.attemptId && (
+              <button
+                type="button"
+                className="button login-button"
+                disabled={isSavingHistory}
+                onClick={() => { void handleRetryAudioUpload() }}
+              >
+                <Upload size={17} aria-hidden="true" />
+                單獨重傳錄音檔
+              </button>
+            )}
+
+            {saveState.status === 'error' && saveState.needAuth && !user && (
+              <button
+                type="button"
+                className="button login-button"
+                onClick={requestSignIn}
+              >
+                <LogIn size={17} aria-hidden="true" />
+                Google 登入
+              </button>
+            )}
+
+            {saveState.status === 'saved' && saveState.attemptId === currentAttemptId && (
+              <Link className="button login-button" to="/history?tab=interviews">
+                前往我的歷程查看
+              </Link>
+            )}
+          </div>
+
+          {saveState.status === 'saved' && saveState.attemptId === currentAttemptId && (
+            <p role="status" className="interview-save-status is-success">
+              {saveState.audioStatus === 'saved'
+                ? '已保存文字紀錄、AI 回饋與私有錄音檔（最長保留 30 天）。'
+                : '已保存文字紀錄與回饋（未保存錄音檔）。'}
+            </p>
+          )}
+
+          {saveState.status === 'audio_failed' && (
+            <p role="alert" className="interview-save-status is-warning">
+              {saveState.message}
+            </p>
+          )}
+
+          {saveState.status === 'error' && (
+            <p role="alert" className="interview-save-status is-error">
+              {saveState.message}
+            </p>
+          )}
+        </section>
+      )}
 
       <details className="feedback-demo">
         <summary>查看 AI 回饋呈現範例（預寫示範）</summary>
