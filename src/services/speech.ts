@@ -11,7 +11,8 @@ export interface SpeechSession {
 }
 interface SpeechCallbacks {
   onPartial: (text: string) => void
-  onFinal: (id: string, text: string) => void
+  /** 一個音訊片段的識別鍵，不能只用可能跨句共用的 SDK resultId。 */
+  onFinal: (segmentKey: string, text: string) => void
   onFailure: (message: string) => void
 }
 
@@ -87,8 +88,12 @@ export async function startSpeechRecognition(
     }
     recognizer.recognized = (_sender, event) => {
       if (!disposed && event.result.reason === sdk.ResultReason.RecognizedSpeech && event.result.text.trim()) {
+        // SDK 以 requestId 填入 resultId，同一次連續辨識可能回傳多個片段。
+        // 加入音訊起點與長度，只去除同一片段的重送，不漏掉後續句或重複說出的話。
+        const { resultId, offset, duration } = event.result
+        const segmentKey = JSON.stringify([resultId, offset, duration])
         callbacks.onPartial('')
-        callbacks.onFinal(event.result.resultId, event.result.text.trim())
+        callbacks.onFinal(segmentKey, event.result.text.trim())
       }
     }
     recognizer.canceled = (_sender, event) => {

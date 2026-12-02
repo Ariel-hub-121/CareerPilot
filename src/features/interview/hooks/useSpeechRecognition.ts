@@ -5,7 +5,7 @@ type SpeechStatus = 'idle' | 'preparing' | 'listening' | 'stopping' | 'done' | '
 interface Run {
   controller: AbortController
   session: SpeechSession | null
-  ids: Set<string>
+  seenSegments: Set<string>
   segments: string[]
 }
 
@@ -35,7 +35,7 @@ export function useSpeechRecognition(onFailure?: () => void) {
 
   const prepare = useCallback(async (stream: MediaStream, signal: AbortSignal) => {
     reset()
-    const run: Run = { controller: new AbortController(), session: null, ids: new Set(), segments: [] }
+    const run: Run = { controller: new AbortController(), session: null, seenSegments: new Set(), segments: [] }
     active.current = run
     const current = () => active.current === run && !run.controller.signal.aborted
     const abort = () => { if (active.current === run) cancel() }
@@ -45,9 +45,9 @@ export function useSpeechRecognition(onFailure?: () => void) {
       signal.throwIfAborted()
       const session = await startSpeechRecognition(stream, run.controller.signal, {
         onPartial: value => { if (current()) setPartial(value) },
-        onFinal: (id, value) => {
-          if (!current() || run.ids.has(id)) return
-          run.ids.add(id)
+        onFinal: (segmentKey, value) => {
+          if (!current() || run.seenSegments.has(segmentKey)) return
+          run.seenSegments.add(segmentKey)
           run.segments.push(value)
           setText(run.segments.join('\n'))
         },

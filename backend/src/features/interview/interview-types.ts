@@ -210,6 +210,17 @@ export interface EvaluateInterviewRequest {
   transcript_version: InterviewTranscript['transcript_version']
 }
 
+/**
+ * 目前頁面尚未保存伺服器端逐字稿，確認後以此契約提交本次文字。
+ * attempt_id 與 transcript_version 只用來關聯本次回應，不代表伺服器紀錄或存取權限。
+ * 題目及規準由後端查詢，使用者身分從 Firebase 憑證取得；不保存音檔或逐字稿。
+ */
+export interface EvaluateConfirmedInterviewRequest extends EvaluateInterviewRequest {
+  question_id: string
+  question_version: string
+  confirmed_text: string
+}
+
 export interface EvaluateInterviewResponse {
   feedback: InterviewFeedback
 }

@@ -39,8 +39,8 @@ function speechService(options = {}) {
       stopContinuousRecognitionAsync(success, failure) { this.stopCalls++; this.stopSuccess = success; this.stopFailure = failure }
       close() { this.closes++ }
       partial(text) { this.recognizing?.(this, { result: { text } }) }
-      final(id, text, reason = sdk.ResultReason.RecognizedSpeech) {
-        this.recognized?.(this, { result: { resultId: id, text, reason } })
+      final(id, text, reason = sdk.ResultReason.RecognizedSpeech, offset = 0, duration = 10_000_000) {
+        this.recognized?.(this, { result: { resultId: id, text, reason, offset, duration } })
       }
       endOfStream() {
         this.canceled?.(this, { reason: sdk.CancellationReason.EndOfStream, errorCode: sdk.CancellationErrorCode.NoError })
@@ -83,7 +83,7 @@ test('Speech SDK uses the authenticated token API, streams partial/final results
   recognizer.final('one', ' 我參與專題。 ')
   recognizer.final('silence', '', 0)
   assert.deepEqual(partial, ['我參與', ''])
-  assert.deepEqual(finals, [{ id: 'one', text: '我參與專題。' }])
+  assert.deepEqual(finals, [{ id: JSON.stringify(['one', 0, 10_000_000]), text: '我參與專題。' }])
   session.dispose()
   recognizer.final('late', '不應納入')
   assert.equal(finals.length, 1)
@@ -117,6 +117,39 @@ test('normal EndOfStream during stop preserves the last final result and waits b
   assert.equal(render().partial, '')
   assert.equal(render().error, null)
   assert.equal(recognizer.closes, 1)
+  h.unmount()
+})
+
+test('continuous phrases sharing a request ID all reach the transcript; only the same audio segment is deduplicated', async () => {
+  const service = speechService(), h = hooks()
+  const { useSpeechRecognition } = evaluate('src/features/interview/hooks/useSpeechRecognition.ts', {
+    react: h.react, '../../../services/speech': service,
+  })
+  const render = () => h.render(useSpeechRecognition)
+  await render().prepare(microphone(), new AbortController().signal)
+  const recognizer = service.recognizers[0]
+  // The SDK may reuse its requestId as resultId for several speech.phrase messages.
+  recognizer.final('shared-request', '第一句。', undefined, 0)
+  recognizer.partial('第二句')
+  recognizer.final('shared-request', '第二句。', undefined, 20_000_000)
+  assert.equal(render().text, '第一句。\n第二句。')
+  assert.equal(render().partial, '')
+  recognizer.final('shared-request', '第二句。', undefined, 20_000_000)
+  assert.equal(render().text, '第一句。\n第二句。', 'replayed events must not duplicate text')
+  recognizer.final('shared-request', '第二句。', undefined, 40_000_000)
+  assert.equal(render().text, '第一句。\n第二句。\n第二句。', 'saying the same words again is a new segment')
+  const stopping = render().stop()
+  recognizer.endOfStream()
+  recognizer.final('shared-request', '停止時的最後一句。', undefined, 60_000_000)
+  recognizer.stopSuccess()
+  await stopping
+  assert.equal(render().text, '第一句。\n第二句。\n第二句。\n停止時的最後一句。')
+  assert.equal(render().status, 'done')
+  await render().prepare(microphone(), new AbortController().signal)
+  recognizer.final('shared-request', '舊回合的遲到文字。', undefined, 80_000_000)
+  assert.equal(render().text, '')
+  service.recognizers[1].final('shared-request', '新回合的第一句。', undefined, 0)
+  assert.equal(render().text, '新回合的第一句。')
   h.unmount()
 })
 
@@ -203,16 +236,33 @@ async function interviewPage(options = {}) {
     })
     const { useCountdown } = evaluate('src/features/interview/hooks/useCountdown.ts', { react: h.react }, c.globals)
     const AudioRecorder = () => null
+    const FeedbackPanel = () => null
     const jsx = (type, props) => ({ type, props })
     const { TranscriptEditor } = evaluate('src/features/interview/components/TranscriptEditor.tsx', {
       'react/jsx-runtime': { jsx, jsxs: jsx },
     })
     const { useTranscriptEditor } = evaluate('src/features/interview/hooks/useTranscriptEditor.ts', { react: h.react })
+    const evaluations = []
+    const evaluationApi = {
+      describeInterviewError: error => ({ message: error.message }),
+      evaluateInterviewAnswer: async (answer, question) => {
+        evaluations.push({ answer, question })
+        return {
+          feedback_id: 'synthetic-live-feedback', ...answer,
+          question_id: question.question_id, question_version: '1', rubric_id: 'fixture-rubric', rubric_version: '1',
+          items: [], source: 'live_ai', status: 'valid', model_version: 'synthetic-model', prompt_version: '1',
+          created_at: '2026-12-02T00:00:00Z',
+        }
+      },
+    }
+    const { useInterviewEvaluation } = evaluate('src/features/interview/hooks/useInterviewEvaluation.ts', {
+      react: h.react, '../interview.api': evaluationApi,
+    })
     const type = { type_id: 'personal', name: '個人背景' }
     const { InterviewPage } = evaluate('src/features/interview/InterviewPage.tsx', {
       react: h.react,
       'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
-      'lucide-react': { Check: 'Check', Clock3: 'Clock3', Dice5: 'Dice5', RotateCcw: 'RotateCcw' },
+      'lucide-react': { Check: 'Check', Clock3: 'Clock3', Dice5: 'Dice5', RotateCcw: 'RotateCcw', Sparkles: 'Sparkles' },
       '../../shared/PageHeading': { PageHeading: 'PageHeading' },
       './interview.api': {
         fetchInterviewTypes: async () => [type],
@@ -221,19 +271,22 @@ async function interviewPage(options = {}) {
       },
       './components/AudioRecorder': { AudioRecorder },
       './components/TranscriptEditor': { TranscriptEditor },
+      './components/FeedbackPanel': { FeedbackPanel },
+      './feedback-demo': evaluate('src/features/interview/feedback-demo.ts', {}),
       './hooks/useRecorder': { useRecorder }, './hooks/useCountdown': { useCountdown },
       './hooks/useSpeechRecognition': { useSpeechRecognition },
       './hooks/useTranscriptEditor': { useTranscriptEditor },
+      './hooks/useInterviewEvaluation': { useInterviewEvaluation },
     }, c.globals)
     const render = () => nodes(h.render(InterviewPage))
     render(); await settle()
-    return { h, c, source, recorders, service, render, AudioRecorder, TranscriptEditor,
+    return { h, c, source, recorders, service, render, AudioRecorder, TranscriptEditor, FeedbackPanel, evaluations,
       get permissionRequests() { return permissionRequests } }
 }
 
 test('interview page defaults to live transcription and displays the complete editable transcript after manual or timed stop', async () => {
   for (const timed of [false, true]) {
-    const { h, c, recorders, service, render, AudioRecorder, TranscriptEditor } = await interviewPage()
+    const { h, c, recorders, service, render, AudioRecorder, TranscriptEditor, FeedbackPanel } = await interviewPage()
     let view = render()
     assert.equal(view.find(node => node.type === 'input' && node.props.type === 'checkbox').props.checked, true)
     view.find(node => node.type === 'button' && node.props.children === '指定題型抽題').props.onClick()
@@ -245,7 +298,7 @@ test('interview page defaults to live transcription and displays the complete ed
     recognizer.partial('我正在')
     view = render()
     assert.ok(view.some(node => node.props.role === 'status' && node.props.children?.includes('我正在')))
-    recognizer.final('first', '我正在做專題。')
+    recognizer.final('continuous-request', '我正在做專題。', undefined, 0)
     view = render()
     assert.equal(view.find(node => node.type === 'textarea').props.value, '我正在做專題。')
     if (timed) { c.jump(120_000); c.tick() }
@@ -256,7 +309,7 @@ test('interview page defaults to live transcription and displays the complete ed
     assert.equal(view.find(node => node.type === 'button' && node.props.children === '確認回答內容').props.disabled, true)
     assert.ok(view.some(node => node.props.role === 'status' && String(node.props.children).includes('等待最後')))
     recognizer.endOfStream()
-    recognizer.final('last', '這是最後一句。')
+    recognizer.final('continuous-request', '這是最後一句。', undefined, 20_000_000)
     recognizer.stopSuccess()
     await settle(); view = render()
     const textarea = view.find(node => node.type === 'textarea')
@@ -275,6 +328,12 @@ test('interview page defaults to live transcription and displays the complete ed
     view = render()
     assert.equal(view.find(node => node.type === TranscriptEditor).props.transcript.status, 'confirmed')
     assert.equal(view.find(node => node.type === TranscriptEditor).props.transcript.confirmed_text, '校正後的完整逐字稿。')
+    const actualFeedback = view.filter(node => node.type === FeedbackPanel)[0].props
+    assert.equal(actualFeedback.transcript.confirmed_text, '校正後的完整逐字稿。')
+    assert.equal(actualFeedback.feedback, null, 'demo feedback must not be attached to the real answer')
+    assert.equal(actualFeedback.speechMetrics.attempt_id, actualFeedback.transcript.attempt_id)
+    assert.equal(actualFeedback.speechMetrics.duration_seconds, timed ? 120 : 0)
+    assert.equal(actualFeedback.speechMetrics.speech_rate_chars_per_minute, null)
     h.unmount()
   }
 })
@@ -296,6 +355,11 @@ test('text mode completes an answer without microphone permission, Firebase toke
   const confirmed = view.find(node => node.type === page.TranscriptEditor).props.transcript
   assert.equal(confirmed.status, 'confirmed')
   assert.equal(confirmed.confirmed_text, '我用文字介紹我的專題經驗。')
+  const panels = view.filter(node => node.type === page.FeedbackPanel)
+  assert.equal(panels[0].props.speechMetrics, null)
+  assert.equal(panels[0].props.feedback, null)
+  assert.equal(panels[1].props.feedback.source, 'prewritten_demo')
+  assert.notEqual(panels[1].props.transcript.confirmed_text, confirmed.confirmed_text)
   const complete = view.find(node => node.type === 'button' && node.props.children?.includes('標記本題已練習'))
   assert.equal(complete.props.disabled, false)
   complete.props.onClick()

@@ -10,6 +10,8 @@
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc -b",
     "test:media": "node --test tests/interview-media.test.cjs tests/speech-recognition.test.cjs tests/transcript-editor.test.cjs",
+    "test:feedback": "node --test tests/feedback.test.cjs",
+    "test:evaluation": "node --test tests/interview-evaluation.test.cjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1"
   },

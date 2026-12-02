@@ -4,6 +4,7 @@ import {
   Clock3,
   Dice5,
   RotateCcw,
+  Sparkles,
 } from 'lucide-react'
 import { PageHeading } from '../../shared/PageHeading'
 import type { InterviewDuration } from '../../types/domain'
@@ -21,10 +22,13 @@ import type {
 } from './interview.api'
 import { AudioRecorder } from './components/AudioRecorder'
 import { TranscriptEditor } from './components/TranscriptEditor'
+import { FeedbackPanel } from './components/FeedbackPanel'
+import { demoFeedback, demoQuestion, demoRubric, demoTranscript } from './feedback-demo'
 import { useCountdown } from './hooks/useCountdown'
 import { useRecorder } from './hooks/useRecorder'
 import { useSpeechRecognition } from './hooks/useSpeechRecognition'
 import { useTranscriptEditor } from './hooks/useTranscriptEditor'
+import { useInterviewEvaluation } from './hooks/useInterviewEvaluation'
 
 export function InterviewPage() {
   const [types, setTypes] = useState<readonly InterviewType[]>([])
@@ -68,6 +72,10 @@ export function InterviewPage() {
   })
   stopRecording.current = recorder.stop
   const mediaBusy = recorder.isBusy || speech.isBusy
+  const evaluation = useInterviewEvaluation({
+    answer: editor.analysisInput, question: result?.question ?? null, rubric: result?.rubric ?? null,
+    onFeedback: editor.acceptFeedback,
+  })
 
   useEffect(() => {
     if (!recorder.attemptId) return
@@ -478,6 +486,16 @@ export function InterviewPage() {
             {speech.text ? '辨識已結束，請確認並修正逐字稿。' : '這次沒有辨識到文字；可以試聽錄音、手動輸入或重新錄音。'}
           </p>}
 
+          <div className="transcript-actions">
+            <button type="button" className="button primary"
+              disabled={!editor.analysisInput || !result || isDrawing || mediaBusy || evaluation.loading || editor.feedback?.status === 'valid'}
+              onClick={() => { void evaluation.analyze() }}>
+              <Sparkles size={17} aria-hidden="true" />
+              {evaluation.loading ? 'AI 分析中…' : editor.feedback?.status === 'valid' ? '已取得 AI 回饋' : '取得 AI 回饋'}
+            </button>
+          </div>
+          <p className="small muted">確認逐字稿後，按「取得 AI 回饋」送出本次文字至模型分析；需要登入，不會傳送錄音檔。</p>
+
           <button
             type="button"
             className="button primary"
@@ -499,17 +517,27 @@ export function InterviewPage() {
         </section>
       </div>
 
-      <section
-        className="panel"
-        style={{ marginTop: 24, padding: 24 }}
-      >
-        <h2>AI 回饋</h2>
-        <p className="muted">
-          {editor.feedback?.status === 'stale' ? '逐字稿已修改，先前 AI 回饋待更新。請重新確認內容後再分析。'
-            : editor.analysisInput ? '回答內容已確認。AI 評估尚未串接，尚未送出分析。'
-              : '請先確認回答內容，才能進行 AI 分析。AI 評估尚未串接。'}
-        </p>
-      </section>
+      <FeedbackPanel feedback={editor.feedback} question={result?.question ?? null}
+        rubric={result?.rubric ?? null} transcript={editor.transcript}
+        loading={evaluation.loading} error={evaluation.error}
+        onRetry={editor.analysisInput && !mediaBusy && !isDrawing ? () => { void evaluation.analyze() } : undefined}
+        speechMetrics={recorder.recording ? {
+          attempt_id: recorder.recording.attemptId,
+          duration_seconds: recorder.recording.durationSeconds,
+          speech_rate_chars_per_minute: null,
+        } : null} />
+
+      <details className="feedback-demo">
+        <summary>查看 AI 回饋呈現範例（預寫示範）</summary>
+        <div className="feedback-demo-context">
+          <span className="feedback-source is-demo">固定範例 · 非本次回答的分析</span>
+          <h3>範例題目</h3><p>{demoQuestion.text}</p>
+          <h3>範例確認稿</h3><p className="feedback-demo-answer">{demoTranscript.confirmed_text}</p>
+          <p className="feedback-copy">以下為人工預寫的回饋範例，展示原句與改善建議的連結；沒有語音量測資料。</p>
+        </div>
+        <FeedbackPanel feedback={demoFeedback} question={demoQuestion} rubric={demoRubric}
+          transcript={demoTranscript} />
+      </details>
     </>
   )
 }
