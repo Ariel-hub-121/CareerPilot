@@ -8,6 +8,13 @@ dist/
 artifacts/
 .DS_Store
 
-.env
-.env.*
-!.env.example
+# Python cache
+__pycache__/
+
+# Azure Functions local settings
+/backend/local.settings.json
+
+# Azurite 本機資料
+__azurite_db_*.json
+__blobstorage__/
+__queuestorage__/

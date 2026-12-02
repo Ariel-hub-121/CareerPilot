@@ -1,0 +1,15 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "",
+    "AZURE_OPENAI_API_KEY": "",
+    "AZURE_OPENAI_BASE_URL": "",
+    "AZURE_OPENAI_DEPLOYMENT": ""
+  },
+  "Host": {
+    "LocalHttpPort": 7071,
+    "CORS": "http://localhost:5173,http://127.0.0.1:5173", 
+    "CORSCredentials": false
+  }
+}
