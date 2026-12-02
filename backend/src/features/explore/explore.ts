@@ -206,7 +206,7 @@ export async function analyzeExploreItems(
           schema: EXPLORE_RESPONSE_SCHEMA,
         },
       },
-      max_output_tokens: 2048,
+      max_output_tokens: 6000,
       store: false,
     })
   } catch {

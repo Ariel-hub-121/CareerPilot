@@ -4,9 +4,15 @@
     "FUNCTIONS_WORKER_RUNTIME": "node",
     "AzureWebJobsStorage": "",
     "FIREBASE_PROJECT_ID": "",
+    "SPEECH_RATE_LIMIT_STORAGE_CONNECTION_STRING": "",
+
     "AZURE_OPENAI_API_KEY": "",
     "AZURE_OPENAI_BASE_URL": "",
-    "AZURE_OPENAI_DEPLOYMENT": ""
+    "AZURE_OPENAI_DEPLOYMENT": "",
+
+    "AZURE_SPEECH_KEY": "",
+    "AZURE_SPEECH_REGION": "",
+    "AZURE_SPEECH_ENDPOINT": ""
   },
   "Host": {
     "LocalHttpPort": 7071,

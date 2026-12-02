@@ -4,7 +4,7 @@
   },
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/*.{svg,png,jpg,ico,txt}"]
+    "exclude": ["/api/*", "/assets/*", "/*.{svg,png,jpg,ico,txt}"]
   },
   "globalHeaders": {
     "X-Content-Type-Options": "nosniff",

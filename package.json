@@ -9,6 +9,9 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc -b",
+    "test:media": "node --test tests/interview-media.test.cjs tests/speech-recognition.test.cjs tests/transcript-editor.test.cjs",
+    "test:feedback": "node --test tests/feedback.test.cjs",
+    "test:evaluation": "node --test tests/interview-evaluation.test.cjs",
     "test:jobs": "node --test tests/jobs-deadline.test.cjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1"
@@ -16,6 +19,7 @@
   "dependencies": {
     "firebase": "^13.4.0",
     "lucide-react": "^0.468.0",
+    "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.6"
