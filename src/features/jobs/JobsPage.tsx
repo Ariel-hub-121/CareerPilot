@@ -17,6 +17,7 @@ import { ApiError } from '../../services/api'
 import { PageHeading } from '../../shared/PageHeading'
 import type { AnalysisMode } from '../../types/domain'
 import { useAuth } from '../auth/AuthProvider'
+import { fetchExplorationHistory } from '../history/services/historyApi'
 import { JobMatchCard } from './components/JobMatchCard'
 import { CURATED_INTERNSHIP_JOBS, JOB_CATEGORIES } from './data/jobs'
 import {
@@ -95,13 +96,57 @@ export function JobsPage() {
     batchAbortRef.current = controller
 
     const requestId = ++batchRequestIdRef.current
-    const latest = loadUserExploreProfile(user?.uid)
+    let latest = loadUserExploreProfile(user?.uid)
     setProfileState(latest)
     setIsLoadingBatch(true)
     setBatchError(null)
     setBatchNeedsSignIn(false)
 
     try {
+      // 本機無該帳號 F1 暫存時（例如換裝置或清快取後登入），嘗試從雲端歷程補讀最新一筆探索報告
+      if (!latest.isFromExplore && user?.uid && appConfig.apiBaseUrl) {
+        try {
+          const cloudItems = await fetchExplorationHistory(
+            user.uid,
+            controller.signal,
+          )
+          const newest = cloudItems[0]?.result
+          if (newest) {
+            latest = {
+              isFromExplore: true,
+              profile: {
+                headline: newest.headline,
+                recommendedRoles: newest.recommendedRoles,
+                hardSkills: newest.hardSkills,
+                softSkills: newest.softSkills,
+                resumeBullets: newest.resumeBullets,
+                preferences: {
+                  primaryGoal: newest.preferences.primaryGoal,
+                  workStyle: newest.preferences.workStyle,
+                  dealBreakers: newest.preferences.dealBreakers,
+                },
+              },
+            }
+            if (batchRequestIdRef.current === requestId) {
+              setProfileState(latest)
+            }
+          }
+        } catch (cloudError) {
+          if (
+            controller.signal.aborted ||
+            (cloudError instanceof DOMException &&
+              cloudError.name === 'AbortError')
+          ) {
+            return
+          }
+          // 雲端探索歷程暫不可用時，不阻斷媒合，維持預設測試畫像
+        }
+      }
+
+      if (batchRequestIdRef.current !== requestId || controller.signal.aborted) {
+        return
+      }
+
       const result = await matchCuratedJobs(
         latest.profile,
         activeCuratedJobs,
