@@ -1,0 +1,19 @@
+// 設定後端 TypeScript
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext", // 解析 Node.js 模組
+    "rootDir": "./src",     // 從 backend/src 讀取程式
+    "outDir": "./dist",     // 編譯後輸出到 backend/dist
+    "types": ["node"],
+    "strict": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,    // 允許程式匯入 JSON 題庫
+    "sourceMap": true,
+    "noEmitOnError": true,  // 編譯錯誤時不輸出檔案
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*.ts", "src/**/*.json"], // 編譯程式並複製 JSON 題庫到 dist
+  "exclude": ["node_modules", "dist"]  // 排除 node_modules 與 dist 資料夾
+}
