@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
@@ -45,9 +45,11 @@ const SAMPLE_104_JD = `【職缺名稱】AI 產品與數據分析實習生
 - 良好的跨團隊溝通與邏輯拆解能力（無需陌生電話開發或純行政打雜）。`
 
 export function JobsPage() {
-  const { status: authStatus, pendingAction, requestSignIn } = useAuth()
+  const { status: authStatus, user, pendingAction, requestSignIn } = useAuth()
   const needsAuth = Boolean(appConfig.apiBaseUrl)
   const isSigningIn = pendingAction === 'sign-in'
+  const batchRequestIdRef = useRef(0)
+  const customRequestIdRef = useRef(0)
 
   const [profileState, setProfileState] = useState(() =>
     loadUserExploreProfile(),
@@ -77,6 +79,7 @@ export function JobsPage() {
   )
 
   const runBatchMatch = useCallback(async () => {
+    const requestId = ++batchRequestIdRef.current
     const latest = loadUserExploreProfile()
     setProfileState(latest)
     setIsLoadingBatch(true)
@@ -85,9 +88,11 @@ export function JobsPage() {
 
     try {
       const result = await matchCuratedJobs(latest.profile, activeCuratedJobs)
+      if (batchRequestIdRef.current !== requestId) return
       setEvaluations(result.evaluations)
       setBatchMode(result.analysisMode)
     } catch (error) {
+      if (batchRequestIdRef.current !== requestId) return
       if (error instanceof ApiError && error.code === 'AUTH_REQUIRED') {
         setBatchNeedsSignIn(true)
         setBatchError(error.message)
@@ -96,27 +101,39 @@ export function JobsPage() {
         error.code === 'JOBS_AUTH_UNAVAILABLE'
       ) {
         setBatchError(
-          '後端 Firebase 驗證尚未就緒，請確認 backend/local.settings.json 已填入正確的 FIREBASE_PROJECT_ID 並重啟後端（npm start）。',
+          '後端登入驗證服務暫時無法使用，請聯絡系統管理者確認 Firebase 設定後再試。',
         )
       } else {
         setBatchError(
           error instanceof Error
-            ? `職缺媒合連線失敗（${error.message}），請確認後端伺服器是否已啟動。`
+            ? `職缺媒合連線失敗（${error.message}），請稍後再試。`
             : '職缺媒合連線失敗，請稍後再試。',
         )
       }
     } finally {
-      setIsLoadingBatch(false)
+      if (batchRequestIdRef.current === requestId) {
+        setIsLoadingBatch(false)
+      }
     }
   }, [activeCuratedJobs])
 
+  // 登入狀態或帳號變更時清理上一位使用者的私人分析快取，並避免過期非同步回傳覆寫畫面
   useEffect(() => {
+    batchRequestIdRef.current += 1
+    customRequestIdRef.current += 1
+    setCustomJdResult(null)
+    setCustomJdError(null)
+    setCustomJdNeedsSignIn(false)
+    setIsAnalyzingJd(false)
+
     if (needsAuth) {
       if (authStatus === 'loading') {
         setIsLoadingBatch(true)
         return
       }
       if (authStatus !== 'authenticated') {
+        setEvaluations([])
+        setBatchMode(null)
         setIsLoadingBatch(false)
         setBatchError(null)
         setBatchNeedsSignIn(false)
@@ -124,7 +141,12 @@ export function JobsPage() {
       }
     }
     void runBatchMatch()
-  }, [authStatus, needsAuth, runBatchMatch])
+
+    return () => {
+      batchRequestIdRef.current += 1
+      customRequestIdRef.current += 1
+    }
+  }, [authStatus, user?.uid, needsAuth, runBatchMatch])
 
   const jobMap = useMemo(
     () => new Map(activeCuratedJobs.map((job) => [job.id, job])),
@@ -148,25 +170,37 @@ export function JobsPage() {
       return
     }
 
+    const requestId = ++customRequestIdRef.current
     setIsAnalyzingJd(true)
     setCustomJdError(null)
     setCustomJdNeedsSignIn(false)
     try {
       const result = await analyzeCustomJd(profileState.profile, trimmed)
+      if (customRequestIdRef.current !== requestId) return
       setCustomJdResult(result)
     } catch (error) {
+      if (customRequestIdRef.current !== requestId) return
       if (error instanceof ApiError && error.code === 'AUTH_REQUIRED') {
         setCustomJdNeedsSignIn(true)
         setCustomJdError(error.message)
+      } else if (
+        error instanceof ApiError &&
+        error.code === 'JOBS_AUTH_UNAVAILABLE'
+      ) {
+        setCustomJdError(
+          '後端登入驗證服務暫時無法使用，請聯絡系統管理者確認 Firebase 設定後再試。',
+        )
       } else {
         setCustomJdError(
           error instanceof Error
-            ? `職缺健檢失敗（${error.message}），請確認後端是否正常運作。`
+            ? `職缺健檢失敗（${error.message}），請稍後再試。`
             : '職缺健檢失敗，請稍後再試。',
         )
       }
     } finally {
-      setIsAnalyzingJd(false)
+      if (customRequestIdRef.current === requestId) {
+        setIsAnalyzingJd(false)
+      }
     }
   }
 
@@ -320,8 +354,7 @@ export function JobsPage() {
               <AlertCircle size={32} />
               <h3>登入服務尚未設定</h3>
               <p>
-                請先於根目錄 <code>.env.local</code> 補上團隊的{' '}
-                <code>VITE_FIREBASE_*</code> 設定，重新啟動前端後再進行 AI 職缺媒合。
+                登入服務尚未完成設定，目前無法進行 AI 職缺媒合；請聯絡專案管理者完成 Firebase 設定後再試。
               </p>
             </div>
           )}
@@ -487,6 +520,15 @@ export function JobsPage() {
             </div>
           </div>
 
+          {isAuthUnconfigured && (
+            <div className="jobs-state-box jobs-state-box--error" role="alert">
+              <AlertCircle size={28} />
+              <p>
+                登入服務尚未完成設定，目前無法進行 AI 職缺健檢；請聯絡專案管理者完成 Firebase 設定後再試。
+              </p>
+            </div>
+          )}
+
           {customJdError && (
             <div className="jobs-state-box jobs-state-box--error" role="alert">
               <AlertCircle size={28} />
@@ -505,7 +547,7 @@ export function JobsPage() {
             </div>
           )}
 
-          {customJdResult && !isAnalyzingJd && (
+          {!isAuthBlocked && !isAuthUnconfigured && customJdResult && !isAnalyzingJd && (
             <div className="jobs-custom__result">
               <div className="jobs-custom__result-head">
                 <h3>職缺健檢診斷報告</h3>
