@@ -1,0 +1,4 @@
+// Azure Functions 的主機設定
+{
+  "version": "2.0"
+}
