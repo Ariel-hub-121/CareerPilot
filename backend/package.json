@@ -7,6 +7,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test:bank": "npm run build && node --test tests/interview-bank.test.cjs",
+    "test:explore": "npm run build && node --test tests/explore.test.cjs",
     "prestart": "npm run build",
     "start": "func start"
   },
@@ -16,6 +17,7 @@
   "type": "commonjs",
   "dependencies": {
     "@azure/functions": "^4.17.1",
+    "firebase-admin": "^14.5.1",
     "openai": "^7.65.0",
     "zod": "^4.6.7"
   },
