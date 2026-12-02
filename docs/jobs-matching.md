@@ -1,47 +1,65 @@
-# CareerPilot F2｜職缺媒合基礎模型與截止日工具說明
+# CareerPilot F2｜可解釋職缺媒合與外部 JD 健檢說明
 
-> 本文件說明 `ask&matching` 分枝目前為 **F2 可解釋職缺媒合** 建立的職缺資料契約、資料來源分類與截止日狀態判定工具，供後續實作來源 adapter、媒合演算法與前端介面時遵循。
+> 本文件說明目前實作的 **F2 可解釋職缺媒合（精選實習批次媒合＋貼上外部 104／Cake JD 健檢）、職缺資料契約、截止日判定工具、雲端收藏與跨裝置畫像補讀**，供團隊開發、測試與後續擴充參考。
 >
-> 更新日期：2026-12-02｜對應分枝：`ask&matching`｜F1 文件見 [F1 探索問答與 AI 分析說明](explore.md)
+> 更新日期：2026-12-03｜F1 文件見 [F1 探索問答與 AI 分析說明](explore.md)
 
 ## 1. 目前實作狀態
 
 | 項目 | 狀態 | 說明 |
 | --- | --- | --- |
-| 職缺資料型別（`types/index.ts`） | 已實作 | 已定義 `JobSourceId`、`DeadlineKind`、`JobPosting`、`PostingStatus`。 |
+| 職缺資料型別（`types/index.ts`） | 已實作 | 已定義 `DeadlineKind`、`PostingStatus`、`JobPosting`、`InternshipJob`、`JobMatchEvaluation`、`JobMatchBatchResult`、`CustomJdAnalysisResult` 等完整型別。 |
 | 日期解析與狀態工具（`utils/deadline.ts`） | 已實作並通過自動測試 | 已實作西元／民國年日期正規化、台北時區截止判定、過期職缺過濾與資料陳舊檢查，並以 `npm run test:jobs`（9 項）驗證。 |
-| 讀取 F1 分析結果介面 | 已就緒 | F1 的 `exploreStorage.ts` 已匯出 `loadSavedAnalysis()`，待 F2 串接使用。 |
-| 職缺來源 adapter 與抓取流程 | 尚未實作 | 規劃對接 5 種職缺來源，尚未建立 adapter 與後端抓取排程。 |
-| 可解釋媒合介面（`JobsPage.tsx`） | 占位頁 | 目前仍顯示 `FeaturePlaceholder`，尚未實作條件篩選、推薦依據、待確認條件與準備缺口介面。 |
+| 雙軌職缺媒合與健檢介面（`JobsPage.tsx`） | 已實作 | 支援軌道 A（10 筆精選示範職缺含 2 筆排雷範例＋6 類職類篩選）與軌道 B（貼上外部 104／Cake JD 即時健檢），具備登入狀態連動、已登入授權恢復按鈕、`AbortController` 請求中止、登出清除私人分析快取與離線示範回退。 |
+| 後端 AI 媒合與 JD 健檢 API | 已實作並通過自動測試 | `backend/src/features/jobs/` 提供 `POST /api/jobs/match` 與 `POST /api/jobs/analyze-jd`，強制驗證 Firebase ID token，以 Azure OpenAI Responses API Structured Outputs 回傳紅黃綠燈診斷，並以 `npm --prefix backend run test:jobs`（8 項）驗證。 |
+| F1 探索畫像銜接與跨裝置雲端補讀 | 已實作 | 優先讀取該帳號本機 `loadUserExploreProfile(user?.uid)`；若換裝置或清快取導致本機無報告且已連上後端，自動透過 `GET /api/history/explorations` 補讀雲端最新一筆探索報告（批次媒合與外部 JD 健檢共用 `resolveLatestProfile`）。 |
+| 職缺雲端收藏（`JobMatchCard.tsx`） | 已實作 | 點擊卡片收藏按鈕呼叫 `POST / DELETE /api/history/favorites` 寫入 Azure Table `FavoriteJobs`（含單帳號共用快取與防重複點擊），並即時同步至 H1「我的歷程」。 |
+| 外部職缺自動來源 Adapter 與排程 | 尚未實作 | 目前以團隊撰寫之 10 筆精選示範職缺與使用者手動貼上外部 JD 為主，尚未建立外部平台自動抓取排程。 |
 
 ---
 
-## 2. 程式架構與規劃資料流
+## 2. 程式架構與資料流
 
 ### 2.1 目錄結構
 
 ```text
+backend/src/features/jobs/
+├── api.ts                                 # POST /api/jobs/match、POST /api/jobs/analyze-jd（強制 Firebase 驗證）
+└── jobs.ts                                # Zod 驗證、System Prompt、Responses API Structured Output 整理
+
 src/features/jobs/
-├── JobsPage.tsx                           # F2 頁面入口（目前仍為占位頁）
+├── JobsPage.tsx                           # F2 主頁面（雙軌切換、登入狀態控管、雲端畫像補讀、AbortController）
+├── JobsPage.css                           # F2 頁面樣式
+├── components/
+│   ├── JobMatchCard.tsx                   # 可解釋媒合卡片（適配度、綠燈理由、黃燈缺口、紅燈排雷、雲端收藏）
+│   └── JobMatchCard.css                   # 卡片樣式
+├── data/
+│   └── jobs.ts                            # 10 筆精選實習示範職缺（含 2 筆排雷測試）與預設測試畫像
+├── services/
+│   └── jobsApi.ts                         # loadUserExploreProfile(uid)、matchCuratedJobs、analyzeCustomJd 與離線回退
 ├── types/
-│   └── index.ts                           # JobSourceId、DeadlineKind、JobPosting、PostingStatus
+│   └── index.ts                           # JobPosting、InternshipJob、JobMatchEvaluation 等型別
 └── utils/
     └── deadline.ts                        # normalizeDate、getPostingStatus、filterActivePostings、isStale
 
 tests/
 └── jobs-deadline.test.cjs                 # deadline.ts 單元測試（npm run test:jobs，9 項）
+backend/tests/
+└── jobs.test.cjs                          # 後端媒合與 JD 健檢 API 測試（npm --prefix backend run test:jobs，8 項）
 ```
 
-### 2.2 F1 → F2 銜接與職缺有效狀態流
+### 2.2 F1 → F2 → H1 端到端資料流
 
 ```mermaid
 flowchart LR
-    A["F1 探索報告 (exploreStorage.loadSavedAnalysis)"] --> D["F2 媒合與篩選（待實作）"]
-    B["各職缺來源 Adapter（待實作）"] --> C["轉為標準 JobPosting 並執行 normalizeDate()"]
-    C --> E["查詢當下呼叫 getPostingStatus() / filterActivePostings()"]
-    E --> F["isStale() 檢查 retrievedAt 是否過舊"]
-    F --> D
-    D --> G["JobsPage 呈現職缺、推薦依據與原公告連結（待實作）"]
+    A["F1 探索報告（本機 UID 暫存／雲端 ExplorationHistory）"] --> B["JobsPage.resolveLatestProfile()"]
+    C["10 筆精選實習（filterActivePostings 過濾過期）"] --> D["POST /api/jobs/match"]
+    E["貼上外部 104 / Cake JD"] --> F["POST /api/jobs/analyze-jd"]
+    B --> D
+    B --> F
+    D --> G["JobMatchCard（適配分數、綠燈理由、黃燈缺口、紅燈排雷）"]
+    F --> G
+    G --> H["點擊收藏 → POST / DELETE /api/history/favorites（Azure Table FavoriteJobs）"]
 ```
 
 ---
@@ -99,7 +117,7 @@ F2 專用型別目前置於 `src/features/jobs/types/index.ts`；未來若需跨
 
 ## 5. 與 F1 的資料銜接契約
 
-F2 實作媒合時，可透過 [exploreStorage.ts](../src/features/explore/services/exploreStorage.ts) 的 `loadSavedAnalysis()` 取得 F1 的 `ExploreAnalysisResult`（若尚未完成探索則回傳 `null`），主要參考欄位包括：
+F2 實作媒合時，優先透過 [exploreStorage.ts](../src/features/explore/services/exploreStorage.ts) 的 `loadSavedAnalysis(user?.uid)` 取得本機該帳號的 `ExploreAnalysisResult`；若本機無暫存（例如換裝置或清除瀏覽器資料後登入）且已設定 `VITE_API_BASE_URL`，則自動呼叫 [historyApi.ts](../src/features/history/services/historyApi.ts) 的 `fetchExplorationHistory(user.uid)` 取雲端最新一筆探索報告；若該帳號尚未完成探索，才退回 `DEFAULT_EXPLORE_PROFILE` 並於畫面明確標示。主要參考欄位包括：
 
 - `recommendedRoles`：建議優先比對的實習職稱方向
 - `hardSkills`、`softSkills`：比對職缺 `requirements` 與 `description` 以產生推薦依據與準備缺口
@@ -110,6 +128,6 @@ F2 實作媒合時，可透過 [exploreStorage.ts](../src/features/explore/servi
 
 ## 6. 後續待實作項目
 
-1. **資料來源 Adapter 與核准 Demo 資料**：依 `JobSourceId` 建立各來源轉換器或團隊核准的合成示範資料（確保無虛構網址與過期職缺）。
-2. **F2 頁面與可解釋媒合**：替換 `JobsPage.tsx` 占位頁，接入 F1 結果（支援尚未探索時的引導狀態）、顯示推薦依據／待確認條件／準備缺口，並對 `unknown` 截止日與 `isStale` 資料顯示明確提示。
-3. **收藏與個人歷程整合**：與 Firebase Auth / Firestore 及 H1「我的歷程」整合，支援登入後依 UID 儲存收藏職缺。
+1. **合法外部職缺來源 Adapter 與定時排程**：確認各平台授權條款後，建立外部來源轉換器與 Timer Trigger 更新排程（需搭配部署方案 B 獨立 Azure Function App）。
+2. **後端媒合請求限流與結果快取**：比照 F3 為 `POST /api/jobs/match` 與 `POST /api/jobs/analyze-jd` 補上每 UID 限流，或依畫像指紋快取批次媒合結果以降低模型 Token 消耗。
+3. **前端互動自動化測試**：補上 `JobsPage` 登入狀態切換、雲端畫像補讀與收藏同步的前端整合測試。

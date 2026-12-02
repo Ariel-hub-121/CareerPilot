@@ -4,7 +4,7 @@
 >
 > Prompt 版本：`1.0.0`｜Rubric 初版：`1.0.0`｜模型規劃：Azure OpenAI GPT-5-mini
 
-更新日期：2026-12-02。錄音、Azure Speech 即時辨識及逐字稿編輯已實作；AI 面試評估、逐字稿確認／版本保存與個人紀錄保存尚未串接。自動測試及 Azure 合成語音測試已通過，真實瀏覽器麥克風操作仍待驗收，詳見 [專案驗證紀錄](verification.md)。
+更新日期：2026-12-03。已發布題庫（`status: "published"`，120 題、6 題型、4 套 Rubric）、限時錄音、Azure Speech 即時辨識與語速量測、逐字稿版本控管與確認、`POST /api/interview/evaluate` AI 回饋評估（含獨立 Table 限流與原句引文逐字核對）、7 區塊回饋面板，以及個人面試紀錄與經同意私有錄音保存（Azure Table `InterviewHistory`＋私有 Blob `interview-audio`、保留 30 天）皆已完成實作並通過自動測試；真實瀏覽器麥克風與正式雲端環境仍待人工驗收，詳見 [專案驗證紀錄](verification.md)。
 
 ## 1. 設計目標
 
@@ -28,21 +28,26 @@ backend/src/
 │   ├── speechToken.api.ts           # Firebase 驗證、限流與 Token API
 │   └── speechRateLimit.ts           # Azure Table 共用限流
 ├── features/interview/
-│   ├── api.ts                       # 題型查詢與抽題 API
+│   ├── api.ts                       # GET /api/interview/types、POST /api/interview/questions/draw
+│   ├── evaluation.api.ts            # POST /api/interview/evaluate（Firebase 驗證與獨立限流）
+│   ├── evaluation.ts                # 呼叫 Azure OpenAI Structured Output 與原句引文核對
+│   ├── evaluation-rate-limit.ts     # Azure Table 獨立限流（InterviewEvaluationLimits）
+│   ├── history.api.ts               # GET/POST/DELETE /api/interview/history 與私有錄音 API
+│   ├── history.storage.ts           # Azure Table（InterviewHistory）＋私有 Blob（interview-audio）
 │   ├── interview-bank.ts            # 合併題庫載入、驗證與發布檢查
 │   ├── interview-question-picker.ts # 依題型或隨機抽題
 │   ├── interview-types.ts           # 題目、規準、逐字稿與 API 型別
 │   └── interview-prompt.ts          # 評估輸入驗證與 Prompt 組合
 └── data/
-    ├── interview-bank.json          # release／sources／types／rubrics／questions
+    ├── interview-bank.json          # release／sources／types／rubrics／questions（status: published）
     └── interview-questions.json     # 轉換前題庫，保留作為遷移依據
 ```
 
-以上為目前實際程式路徑。單一資料入口為 `backend/src/data/interview-bank.json`，題型、規準、題目、來源與發布清單已合併，不另維護多份正式 JSON。`evaluation.ts` 仍是後續規劃的評估流程模組，尚未建立或串接到頁面。
+以上為目前實際程式路徑。單一資料入口為 `backend/src/data/interview-bank.json`，題型、規準、題目、來源與發布清單已合併，不另維護多份正式 JSON。
 
-前端由 `src/features/interview/InterviewPage.tsx` 串接 `useRecorder`、`useCountdown` 及 `useSpeechRecognition`；`src/services/speech.ts` 取得 Token 後，以現有麥克風串流的副本連續辨識。Speech Key 留在後端，音訊由瀏覽器傳送至 Azure，錄音 Blob 與可編輯逐字稿目前只保留於頁面。
+前端由 `src/features/interview/InterviewPage.tsx` 串接 `useRecorder`、`useCountdown`、`useSpeechRecognition`（含語速「字／分」量測）、`useTranscriptEditor` 與 `useInterviewEvaluation`；`src/services/speech.ts` 取得 Token 後，以現有麥克風串流的副本連續辨識。Speech Key 留在後端，音訊由瀏覽器直接傳送至 Azure；確認逐字稿並取得 AI 回饋後，可透過 `interviewHistory.api.ts` 將文字紀錄保存至 Azure Table，並於使用者明確同意時才上傳錄音至私有 Azure Blob（預設不保存、最長保存 30 天）。
 
-下圖為完整目標流程；目前已做到錄音、轉文字與編輯，明確確認逐字稿、AI 評估及回饋保存仍待實作。
+下圖為目前已實作並串接之端到端流程：
 
 ```mermaid
 flowchart TD
@@ -59,18 +64,18 @@ flowchart TD
 
 ### 2.1 `interview-prompt.ts` 的責任
 
-| 程式內容 | 說明 |
-| --- | --- |
-| `INTERVIEW_PROMPT_VERSION` | 管理提示詞版本，供回饋紀錄追溯。 |
-| `INTERVIEW_SYSTEM_PROMPT` | 定義 AI 角色、評估原則、安全限制及輸出契約。 |
-| `InterviewPromptQuestion` | 題目及評估重點的輸入型別。 |
-| `InterviewPromptRubric` / `InterviewPromptCriterion` | Rubric 與個別面向的輸入型別。 |
-| `InterviewPromptTranscript` | 逐字稿確認狀態及內容。 |
-| `buildInterviewPrompt()` | 檢查基本輸入一致性，回傳 `system`、`user`、`promptVersion`。 |
+| 程式內容                                                 | 說明                                                               |
+| -------------------------------------------------------- | ------------------------------------------------------------------ |
+| `INTERVIEW_PROMPT_VERSION`                             | 管理提示詞版本，供回饋紀錄追溯。                                   |
+| `INTERVIEW_SYSTEM_PROMPT`                              | 定義 AI 角色、評估原則、安全限制及輸出契約。                       |
+| `InterviewPromptQuestion`                              | 題目及評估重點的輸入型別。                                         |
+| `InterviewPromptRubric` / `InterviewPromptCriterion` | Rubric 與個別面向的輸入型別。                                      |
+| `InterviewPromptTranscript`                            | 逐字稿確認狀態及內容。                                             |
+| `buildInterviewPrompt()`                               | 檢查基本輸入一致性，回傳 `system`、`user`、`promptVersion`。 |
 
 System Prompt 是所有題目共用的規則；User Prompt 則由後端動態組合題目、對應 Rubric 及 `confirmed_text` 為 JSON。這使 120 道題目可以共用一份 Prompt 模板，不必逐題撰寫提示詞。
 
-`interview-prompt.ts` 不直接呼叫 Azure OpenAI、不存取資料庫，也不驗證模型的回傳結果。這些工作規劃由 `evaluation.ts` 與其他後端模組負責；現有的共用 `openai.ts` 尚未與面試評估串接。
+`interview-prompt.ts` 專責檢查基本輸入一致性並組合 Prompt，不直接呼叫 Azure OpenAI 或存取資料庫；實際模型呼叫與原句驗證由 `evaluation.ts` 透過共用 `openai.ts` 執行，個人紀錄保存則由 `history.api.ts` 與 `history.storage.ts` 處理。
 
 ### 2.2 錄音與逐字稿目前行為
 
@@ -90,43 +95,43 @@ Rubric 是固定的評分規準，定義有哪些評估面向，以及每個面�
 
 以下對應目前提供的題庫與 Rubric 初版 JSON。
 
-| 題型 | `type_id` | `rubric_id` | 評估面向 |
-| --- | --- | --- | --- |
-| 個人背景 | `personal` | `R-PROFILE` | 切題與關聯、具體依據、表達結構 |
-| 求職動機 | `motivation` | `R-PROFILE` | 切題與關聯、具體依據、表達結構 |
-| 行為面試 | `behavior` | `R-STAR` | 情境、任務、行動、結果 |
-| 情境面試 | `situational` | `R-SITUATION` | 問題分析、應對方案、判斷與驗證 |
-| 技術面試 | `technical` | `R-TECH` | 理解與正確性、方法、驗證與限制 |
-| 職涯規劃 | `career_planning` | `R-PROFILE` | 切題與關聯、具體依據、表達結構 |
+| 題型     | `type_id`         | `rubric_id`   | 評估面向                       |
+| -------- | ------------------- | --------------- | ------------------------------ |
+| 個人背景 | `personal`        | `R-PROFILE`   | 切題與關聯、具體依據、表達結構 |
+| 求職動機 | `motivation`      | `R-PROFILE`   | 切題與關聯、具體依據、表達結構 |
+| 行為面試 | `behavior`        | `R-STAR`      | 情境、任務、行動、結果         |
+| 情境面試 | `situational`     | `R-SITUATION` | 問題分析、應對方案、判斷與驗證 |
+| 技術面試 | `technical`       | `R-TECH`      | 理解與正確性、方法、驗證與限制 |
+| 職涯規劃 | `career_planning` | `R-PROFILE`   | 切題與關聯、具體依據、表達結構 |
 
 ### 3.2 個別評估面向
 
-| Rubric | `criterion_id` | 名稱 | 評估內容 |
-| --- | --- | --- | --- |
-| R-PROFILE | `relevance` | 切題與關聯 | 是否回答問題並連結目標。 |
-| R-PROFILE | `specificity` | 具體依據 | 是否提出可說明的理由、經驗或計畫。 |
-| R-PROFILE | `clarity` | 表達結構 | 是否清楚組織重點。 |
-| R-STAR | `situation` | 情境 | 是否交代背景與困難。 |
-| R-STAR | `task` | 任務 | 是否說明本人責任與目標。 |
-| R-STAR | `action` | 行動 | 是否說明本人採取的步驟及理由。 |
-| R-STAR | `result` | 結果 | 是否交代實際結果或反思，不要求虛構數字。 |
-| R-SITUATION | `analysis` | 問題分析 | 是否辨識限制、風險及未知條件。 |
-| R-SITUATION | `action` | 應對方案 | 是否提出可執行的步驟與溝通方式。 |
-| R-SITUATION | `validation` | 判斷與驗證 | 是否說明取捨與確認方式。 |
-| R-TECH | `understanding` | 理解與正確性 | 是否正確理解問題與相關概念。 |
-| R-TECH | `method` | 方法 | 是否提出合理且可執行的流程。 |
-| R-TECH | `validation` | 驗證與限制 | 是否說明檢查方法及適用限制。 |
+| Rubric      | `criterion_id`  | 名稱         | 評估內容                                 |
+| ----------- | ----------------- | ------------ | ---------------------------------------- |
+| R-PROFILE   | `relevance`     | 切題與關聯   | 是否回答問題並連結目標。                 |
+| R-PROFILE   | `specificity`   | 具體依據     | 是否提出可說明的理由、經驗或計畫。       |
+| R-PROFILE   | `clarity`       | 表達結構     | 是否清楚組織重點。                       |
+| R-STAR      | `situation`     | 情境         | 是否交代背景與困難。                     |
+| R-STAR      | `task`          | 任務         | 是否說明本人責任與目標。                 |
+| R-STAR      | `action`        | 行動         | 是否說明本人採取的步驟及理由。           |
+| R-STAR      | `result`        | 結果         | 是否交代實際結果或反思，不要求虛構數字。 |
+| R-SITUATION | `analysis`      | 問題分析     | 是否辨識限制、風險及未知條件。           |
+| R-SITUATION | `action`        | 應對方案     | 是否提出可執行的步驟與溝通方式。         |
+| R-SITUATION | `validation`    | 判斷與驗證   | 是否說明取捨與確認方式。                 |
+| R-TECH      | `understanding` | 理解與正確性 | 是否正確理解問題與相關概念。             |
+| R-TECH      | `method`        | 方法         | 是否提出合理且可執行的流程。             |
+| R-TECH      | `validation`    | 驗證與限制   | 是否說明檢查方法及適用限制。             |
 
 每個 Rubric 的 `criteria` 必須依原有順序完整輸出，每個 `criterion_id` 恰好出現一次。技術題可以指出回答中的技術概念錯誤，但無法確認時應說明不確定，不得假裝已查證。
 
 ### 3.3 Rubric 與 Evaluation Focus 的差別
 
-| 比較 | Rubric | `evaluation_focus` |
-| --- | --- | --- |
-| 用途 | 正式評分規準 | 特定題目的補充觀察重點 |
-| 適用範圍 | 多道題目共用 | 個別題目 |
-| 是否直接產生獨立評分 | 是 | 否 |
-| 資料位置 | `interview-bank.json` 的 `rubrics` | `interview-bank.json` 的 `questions[].evaluation_focus` |
+| 比較                 | Rubric                                 | `evaluation_focus`                                        |
+| -------------------- | -------------------------------------- | ----------------------------------------------------------- |
+| 用途                 | 正式評分規準                           | 特定題目的補充觀察重點                                      |
+| 適用範圍             | 多道題目共用                           | 個別題目                                                    |
+| 是否直接產生獨立評分 | 是                                     | 否                                                          |
+| 資料位置             | `interview-bank.json` 的 `rubrics` | `interview-bank.json` 的 `questions[].evaluation_focus` |
 
 例如一題自我介紹可以設定「是否交代相關背景」「是否提出具體經驗或能力」等觀察重點，但仍須以 R-PROFILE 的 `relevance`、`specificity`、`clarity` 三項評分，不能把觀察重點 ID 當成新評分項目。
 
@@ -134,12 +139,12 @@ Rubric 是固定的評分規準，定義有哪些評估面向，以及每個面�
 
 STAR 是整理過往行為經驗的一種表達方法。
 
-| STAR | 中文 | 評估重點 |
-| --- | --- | --- |
-| Situation | 情境 | 當時的背景及遇到的問題。 |
-| Task | 任務 | 使用者本人的責任與目標。 |
-| Action | 行動 | 使用者實際採取的步驟及理由。 |
-| Result | 結果 | 實際成果或反思。 |
+| STAR      | 中文 | 評估重點                     |
+| --------- | ---- | ---------------------------- |
+| Situation | 情境 | 當時的背景及遇到的問題。     |
+| Task      | 任務 | 使用者本人的責任與目標。     |
+| Action    | 行動 | 使用者實際採取的步驟及理由。 |
+| Result    | 結果 | 實際成果或反思。             |
 
 只有 `type_id === "behavior"` 且 `star_applicable === true` 時採用 STAR。其他題型應依自身規準評估，不能因為求職動機或技術題沒有 Situation、Result 就扣分。
 
@@ -147,13 +152,13 @@ STAR 是整理過往行為經驗的一種表達方法。
 
 ## 5. 規則三：使用 0～3 級與 N/A
 
-| `applicable` | `level` | 建議介面顯示 | 意義 |
-| --- | --- | --- | --- |
-| `true` | `0` | 尚未呈現 | 回答沒有呈現該面向所需內容。 |
-| `true` | `1` | 有待補強 | 已提及，但資訊模糊或不足。 |
-| `true` | `2` | 基本完整 | 主要要點清楚，仍需補充細節或依據。 |
-| `true` | `3` | 表達充分 | 內容完整、切題且有回答支持。 |
-| `false` | `null` | N/A | 題目及規準明確不適用該面向。 |
+| `applicable` | `level` | 建議介面顯示 | 意義                               |
+| -------------- | --------- | ------------ | ---------------------------------- |
+| `true`       | `0`     | 尚未呈現     | 回答沒有呈現該面向所需內容。       |
+| `true`       | `1`     | 有待補強     | 已提及，但資訊模糊或不足。         |
+| `true`       | `2`     | 基本完整     | 主要要點清楚，仍需補充細節或依據。 |
+| `true`       | `3`     | 表達充分     | 內容完整、切題且有回答支持。       |
+| `false`      | `null`  | N/A          | 題目及規準明確不適用該面向。       |
 
 實際評估以該項目 `levels` 中的定義為準；以上中文顯示名稱為 UI 建議。
 
@@ -188,14 +193,14 @@ AI 只能使用 `confirmed_text` 中實際呈現的內容作為個人經歷、�
 
 模型只輸出合法 JSON，根物件只有 `items` 陣列，不輸出 Markdown、額外說明或總分。
 
-| 欄位 | 型別 | 說明 |
-| --- | --- | --- |
-| `criterion_id` | string | 必須與 Rubric 的面向 ID 相符。 |
-| `applicable` | boolean | 該面向是否適用。 |
-| `level` | 0 / 1 / 2 / 3 / null | 評估等級；僅 N/A 為 null。 |
-| `evidence_quote` | string / null | 確認稿中的原句，或無證據時的 null。 |
-| `reason` | string | 評估原因與依據。 |
-| `next_action` | string | 下一次練習可採取的改善行動。 |
+| 欄位               | 型別                 | 說明                                |
+| ------------------ | -------------------- | ----------------------------------- |
+| `criterion_id`   | string               | 必須與 Rubric 的面向 ID 相符。      |
+| `applicable`     | boolean              | 該面向是否適用。                    |
+| `level`          | 0 / 1 / 2 / 3 / null | 評估等級；僅 N/A 為 null。          |
+| `evidence_quote` | string / null        | 確認稿中的原句，或無證據時的 null。 |
+| `reason`         | string               | 評估原因與依據。                    |
+| `next_action`    | string               | 下一次練習可採取的改善行動。        |
 
 以下是一個完整 R-STAR 的人工示意，並非 GPT-5-mini 實際輸出。題目為「請分享一次完成團隊專題的經驗。」確認稿沿用第 6.2 節。
 
@@ -259,26 +264,26 @@ Prompt 中的 JSON 指令不能保證模型回傳一定有效。正式串接需�
 
 ### 9.1 `interview-prompt.ts` 已具備的輸入檢查
 
-| 錯誤代碼 | 觸發條件 |
-| --- | --- |
-| `INTERVIEW_TRANSCRIPT_NOT_CONFIRMED_OR_EMPTY` | 逐字稿未確認、不是字串或只有空白。 |
-| `INTERVIEW_RUBRIC_MISMATCH` | 題目與 Rubric 的 ID、版本不一致，或題型不在適用清單內。 |
-| `INTERVIEW_STAR_RULE_MISMATCH` | STAR 設定與是否為行為題不一致。 |
-| `INTERVIEW_INVALID_CRITERIA` | Rubric 沒有評估項目，或有重複的 criterion ID。 |
+| 錯誤代碼                                        | 觸發條件                                                |
+| ----------------------------------------------- | ------------------------------------------------------- |
+| `INTERVIEW_TRANSCRIPT_NOT_CONFIRMED_OR_EMPTY` | 逐字稿未確認、不是字串或只有空白。                      |
+| `INTERVIEW_RUBRIC_MISMATCH`                   | 題目與 Rubric 的 ID、版本不一致，或題型不在適用清單內。 |
+| `INTERVIEW_STAR_RULE_MISMATCH`                | STAR 設定與是否為行為題不一致。                         |
+| `INTERVIEW_INVALID_CRITERIA`                  | Rubric 沒有評估項目，或有重複的 criterion ID。          |
 
 程式保留原始確認稿字串，不用 `trim()` 改寫送出內容，以利逐字引用驗證。
 
 ### 9.2 `evaluation.ts` 仍需實作的驗證
 
-| 驗證項目 | 驗證規則 |
-| --- | --- |
+| 驗證項目       | 驗證規則                                                                                             |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
 | 身分及資料來源 | 後端驗證 Firebase ID token；從可信任資料取得回合、題目與規準，不相信前端自行指定的使用者或評分規準。 |
-| Schema | 根物件及各項欄位完整、型別正確、無額外欄位。 |
-| Criterion | 評估面向與 Rubric 完全一致，無遺漏、重複、新增或順序錯誤。 |
-| Level | 適用項目為 0～3 的整數；不適用項目為 false/null。 |
-| Evidence | 非空引用必須逐字存在；非零等級需有相關引用，N/A 不得有引用。 |
-| Reason | 缺少作答證據時說明資訊不足；N/A 說明不適用原因。 |
-| Version | 題目、Rubric、逐字稿與回合版本正確；舊非同步結果不可覆蓋新版本。 |
+| Schema         | 根物件及各項欄位完整、型別正確、無額外欄位。                                                         |
+| Criterion      | 評估面向與 Rubric 完全一致，無遺漏、重複、新增或順序錯誤。                                           |
+| Level          | 適用項目為 0～3 的整數；不適用項目為 false/null。                                                    |
+| Evidence       | 非空引用必須逐字存在；非零等級需有相關引用，N/A 不得有引用。                                         |
+| Reason         | 缺少作答證據時說明資訊不足；N/A 說明不適用原因。                                                     |
+| Version        | 題目、Rubric、逐字稿與回合版本正確；舊非同步結果不可覆蓋新版本。                                     |
 
 原句存在性檢查示意：
 
@@ -317,12 +322,6 @@ const isValidEvidence =
 - [ ] 對不同題型、空泛回答及具體回答進行模型實測與人工抽查，記錄使用的模型、Prompt 及規準版本。
 
 ## 11. 依據、狀態及維護
-
-本文件依據：
-
-- `CareerPilot_共識與Demo規格.pdf`：第 5 頁 F3、第 15 頁面試回合與逐字稿、第 16 頁回饋規準、第 19 頁操作驗收。
-- `backend/src/features/interview/interview-prompt.ts`（目前版本 `1.0.0`）。
-- `backend/src/data/interview-bank.json` 中的題庫與 Rubric 初版；最初由 `careerpilot-full-question-bank.zip` 提供的資料合併。
 
 題庫與四套 Rubric 為 CareerPilot 自訂設計，不是企業官方面試評分標準。題庫是否可供 API 使用，以 `interview-bank.json` 的發布資料與載入器驗證為準；發布狀態不等於已驗證 AI 評分準確性，仍需模型實測與人工抽查。本文件同步目前程式路徑，並保留評估設計與開發契約；`evaluation.ts`、Structured Output、Firestore 與整套 AI 評估流程尚未完成，顯示文字與模型輸出示例仍為設計建議。
 

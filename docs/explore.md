@@ -1,8 +1,8 @@
 # CareerPilot F1｜探索問答與 AI 個人亮點分析說明
 
-> 本文件說明 `ask&matching` 分枝目前實作的 **F1 探索問答介面、情境題庫、本機暫存、示範模式整理與 Azure Functions (`backend/`) AI 分析串接**，供團隊開發、測試與後續整合參考。
+> 本文件說明目前實作的 **F1 探索問答介面、情境題庫、UID 隔離暫存、示範模式整理、Azure Functions (`backend/`) AI 分析串接與雲端探索歷程保存**，供團隊開發、測試與後續維護參考。
 >
-> 更新日期：2026-12-02｜對應分枝：`ask&matching`｜F2 文件見 [F2 職缺媒合基礎說明](jobs-matching.md)
+> 更新日期：2026-12-03｜F2 文件見 [F2 職缺媒合說明](jobs-matching.md)
 
 ## 1. 目前實作狀態
 
@@ -11,9 +11,9 @@
 | 探索問答介面與狀態流 | 已實作 | 支援導覽頁、逐題作答、靈感標籤、單題修改（含取消還原）、擴充題分批加入、分析載入／未登入引導／錯誤重試與報告總覽。 |
 | 情境題庫（5 維度 20 題） | 已實作 | 含 8 題核心必答題（`CORE_QUESTIONS`）與 12 題選填擴充題（`EXTRA_QUESTIONS`），均為情境選擇題搭配選填補充說明。 |
 | 示範模式回退（`exploreDemo.ts`） | 已實作並與題庫同步 | 僅在 `VITE_API_BASE_URL` 未設定且 `appConfig.modes.analysis_mode === 'prewritten_demo'` 時啟用，直接整理使用者選取的 `choice` 與選填 `text`，畫面明確標示「示範模式」。 |
-| 本機暫存與資料驗證 | 已實作 | 以 `localStorage`（`ncu_intern_explore_state_v2`，Schema v2）保存進度與報告，並匯出 `loadSavedAnalysis()` 供 F2 讀取。 |
+| 依 UID 隔離之本機暫存與資料驗證 | 已實作 | 以 `localStorage`（已登入 `ncu_intern_explore_state_v2_uid_<uid>`、訪客 `ncu_intern_explore_state_v2_guest`，Schema v2）保存進度與報告，讀取時清除舊版共用鍵，匯出 `loadSavedAnalysis(uid)` 供 F2 讀取；登出或切換帳號自動重置狀態，未登入作答中登入則保留草稿。 |
 | 後端 AI 分析與 ID token 驗證 | 已實作並通過自動測試 | 統一於 `backend/`（Node.js + TypeScript Azure Functions v4）提供 `POST /api/explore/analyze`，強制驗證 `Authorization: Bearer <Firebase ID token>`，共用 `backend/src/azure/openai.ts` 呼叫 Azure OpenAI Structured Output。 |
-| 帳號資料隔離／Firestore 保存 | 尚未實作 | 目前作答暫存仍以瀏覽器共用鍵名存於 `localStorage`，尚未依 UID 隔離、登出清除或同步至 Firestore。 |
+| 雲端探索歷程保存（Azure Table） | 已實作並通過自動測試 | 分析成功後透過 `POST /api/history/explorations` 寫入 Azure Table `ExplorationHistory`（`PartitionKey = uid`、指紋去重、上限 30 筆），供 H1「我的歷程」跨裝置回顧刪除及 F2 換裝置時自動補讀。 |
 
 ---
 
@@ -111,12 +111,13 @@ flowchart TD
 2. 若按下「取消修改」，以 `backup` 還原原本答案並返回報告頁；由於 `editing` 一併寫入 `localStorage`，即使在修改中途重新整理頁面，取消時仍可正確還原。
 3. 若按下「修改完成並重新分析」，即以更新後的作答重新呼叫 `runAnalysis`。
 
-### 3.4 本機暫存與對 F2 的交接介面（`exploreStorage.ts`）
+### 3.4 本機暫存、帳號隔離與對 F2／H1 的交接介面（`exploreStorage.ts`）
 
-- 儲存鍵名：`ncu_intern_explore_state_v2`，內含 `schemaVersion: 2`。
-- 載入時自動清除舊版鍵名 `ncu_intern_explore_state_v1`，並透過 `normalizeState()` 驗證題目 ID、步驟邊界、作答格式、`analysisResult` 與 `editing` 一致性。
+- 儲存鍵名：已登入為 `ncu_intern_explore_state_v2_uid_<uid>`、未登入訪客為 `ncu_intern_explore_state_v2_guest`，內含 `schemaVersion: 2`。
+- 載入時自動清除舊版未隔離鍵名（`ncu_intern_explore_state_v1`、`ncu_intern_explore_state_v2`），並透過 `normalizeState()` 驗證題目 ID、步驟邊界、作答格式、`analysisResult` 與 `editing` 一致性。
+- 登出或切換帳號時自動切換至對應帳號的暫存狀態；若使用者未登入先作答並觸發登入提示，登入後會保留未分析草稿以便重試分析。
 - 若重新整理時停留在暫態階段（`analyzing` 或 `error`），自動還原至 `summary`（有報告時）或 `questions`（無報告時）；無痕模式或資料損毀時安全退回初始狀態。
-- 提供 `loadSavedAnalysis(): ExploreAnalysisResult | null`，供 F2 讀取最新完成的探索報告（詳見 [F2 職缺媒合基礎說明](jobs-matching.md)）。
+- 提供 `loadSavedAnalysis(uid?: string | null): ExploreAnalysisResult | null` 供 F2 讀取本機報告；分析成功時亦同步透過 `saveExplorationHistory()` 寫入 Azure Table `ExplorationHistory`，供 H1 呈現與 F2 跨裝置補讀（詳見 [F2 職缺媒合說明](jobs-matching.md)）。
 
 ---
 
@@ -208,6 +209,5 @@ flowchart TD
 
 ## 6. 後續待辦事項
 
-1. **帳號資料隔離與 Firestore 持久化**：`exploreStorage.ts` 目前仍以單一瀏覽器鍵名儲存於 `localStorage`，尚未依 UID 隔離、登出清除或同步至 Firestore。
-2. **後端限流機制**：`POST /api/explore/analyze` 已強制驗證 Firebase ID token，後續可視需求比照 F3 加上每個 UID 的請求限流（Rate Limit）。
-3. **雲端部署驗證與全站組態旗標**：`.github/workflows/azure-static-web-apps-calm-tree-003fafc00.yml` 已設定 `api_location: "backend"` 與 `api_build_command: "npm run build"`，待雲端環境變數（`FIREBASE_PROJECT_ID`、`AZURE_OPENAI_*`）配置並完成線上驗證後，再統一更新 `src/config/app-config.ts` 與 `Layout.tsx` 頁尾狀態文案。
+1. **後端限流機制**：`POST /api/explore/analyze` 已強制驗證 Firebase ID token，後續可視需求比照 F3 加上每個 UID 的請求限流（Rate Limit）。
+2. **雲端部署驗證與全站組態旗標**：`.github/workflows/azure-static-web-apps-calm-tree-003fafc00.yml` 已設定 `api_location: "backend"` 與 `api_build_command: "npm run build"`，待雲端環境變數（`FIREBASE_PROJECT_ID`、`AZURE_OPENAI_*`、`HISTORY_STORAGE_CONNECTION_STRING`）配置並完成線上兩帳號實測後，再統一更新 `src/config/app-config.ts`。
