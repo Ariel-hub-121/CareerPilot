@@ -1,4 +1,6 @@
-import { apiRequest } from '../../../services/api'
+import { appConfig } from '../../../config/app-config'
+import { ApiError, apiRequest } from '../../../services/api'
+import { loadSavedAnalysis } from '../../explore/services/exploreStorage'
 import {
   CURATED_INTERNSHIP_JOBS,
   DEFAULT_EXPLORE_PROFILE,
@@ -10,8 +12,6 @@ import type {
   JobMatchEvaluation,
   UserExploreProfile,
 } from '../types'
-
-const EXPLORE_STORAGE_KEY = 'ncu_intern_explore_state_v1'
 
 export interface LoadedProfileState {
   profile: UserExploreProfile
@@ -30,16 +30,57 @@ function toStringArray(value: unknown): string[] {
     .filter(Boolean)
 }
 
-function isNotConfiguredError(error: unknown): boolean {
-  if (error === 'NOT_CONFIGURED') return true
-  if (error instanceof Error && error.message === 'NOT_CONFIGURED') return true
-  if (
-    isRecord(error) &&
-    error.code === 'NOT_CONFIGURED'
-  ) {
-    return true
+function isDemoFallbackAllowed(): boolean {
+  return appConfig.modes.analysis_mode === 'prewritten_demo'
+}
+
+function hasFirebaseWebConfig(): boolean {
+  return [
+    import.meta.env.VITE_FIREBASE_API_KEY,
+    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+    import.meta.env.VITE_FIREBASE_PROJECT_ID,
+    import.meta.env.VITE_FIREBASE_APP_ID,
+  ].every((value) => typeof value === 'string' && value.trim().length > 0)
+}
+
+async function resolveIdToken(explicitToken?: string): Promise<string> {
+  if (explicitToken?.trim()) return explicitToken.trim()
+
+  if (!hasFirebaseWebConfig()) {
+    throw new ApiError(
+      {
+        code: 'AUTH_REQUIRED',
+        message: '登入服務尚未設定，請先完成 Firebase 設定並登入後再進行 AI 職缺分析。',
+        retryable: false,
+      },
+      401,
+    )
   }
-  return false
+
+  const { auth, getIdToken } = await import('../../auth/auth')
+  if (!auth.currentUser) {
+    throw new ApiError(
+      {
+        code: 'AUTH_REQUIRED',
+        message: '請先完成 Google 登入，再進行 AI 職缺媒合與健檢。',
+        retryable: false,
+      },
+      401,
+    )
+  }
+
+  try {
+    return await getIdToken()
+  } catch {
+    throw new ApiError(
+      {
+        code: 'AUTH_REQUIRED',
+        message: '無法取得登入憑證，請重新登入後再試。',
+        retryable: false,
+      },
+      401,
+    )
+  }
 }
 
 function scoreToLevel(score: number): 'high' | 'medium' | 'low' {
@@ -98,53 +139,28 @@ function normalizeEvaluation(
 }
 
 /**
- * 從 localStorage 讀取 F1 探索報告；若尚未填寫則自動退回預設畫像確保畫面可正常展示
+ * 透過 F1 的 exploreStorage 讀取已完成的探索報告；若尚未填寫則退回預設畫像確保畫面可正常展示
  */
 export function loadUserExploreProfile(): LoadedProfileState {
-  try {
-    const raw = localStorage.getItem(EXPLORE_STORAGE_KEY)
-    if (!raw) {
-      return { profile: DEFAULT_EXPLORE_PROFILE, isFromExplore: false }
-    }
-    const parsed = JSON.parse(raw) as unknown
-    if (!isRecord(parsed) || !isRecord(parsed.analysisResult)) {
-      return { profile: DEFAULT_EXPLORE_PROFILE, isFromExplore: false }
-    }
-
-    const res = parsed.analysisResult
-    const prefs = isRecord(res.preferences) ? res.preferences : {}
-    const recommendedRoles = toStringArray(res.recommendedRoles)
-    const hardSkills = toStringArray(res.hardSkills)
-    const softSkills = toStringArray(res.softSkills)
-    const resumeBullets = toStringArray(res.resumeBullets)
-
-    if (
-      typeof res.headline !== 'string' ||
-      recommendedRoles.length === 0 ||
-      hardSkills.length === 0
-    ) {
-      return { profile: DEFAULT_EXPLORE_PROFILE, isFromExplore: false }
-    }
-
-    return {
-      isFromExplore: true,
-      profile: {
-        headline: res.headline,
-        recommendedRoles,
-        hardSkills,
-        softSkills,
-        resumeBullets,
-        preferences: {
-          primaryGoal:
-            typeof prefs.primaryGoal === 'string' ? prefs.primaryGoal : '',
-          workStyle:
-            typeof prefs.workStyle === 'string' ? prefs.workStyle : '',
-          dealBreakers: toStringArray(prefs.dealBreakers),
-        },
-      },
-    }
-  } catch {
+  const saved = loadSavedAnalysis()
+  if (!saved) {
     return { profile: DEFAULT_EXPLORE_PROFILE, isFromExplore: false }
+  }
+
+  return {
+    isFromExplore: true,
+    profile: {
+      headline: saved.headline,
+      recommendedRoles: saved.recommendedRoles,
+      hardSkills: saved.hardSkills,
+      softSkills: saved.softSkills,
+      resumeBullets: saved.resumeBullets,
+      preferences: {
+        primaryGoal: saved.preferences.primaryGoal,
+        workStyle: saved.preferences.workStyle,
+        dealBreakers: saved.preferences.dealBreakers,
+      },
+    },
   }
 }
 
@@ -156,49 +172,64 @@ export async function matchCuratedJobs(
   jobs: InternshipJob[] = CURATED_INTERNSHIP_JOBS,
   token?: string,
 ): Promise<JobMatchBatchResult> {
-  try {
-    const data = await apiRequest<unknown>(
-      '/api/jobs/match',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile, jobs }),
-      },
-      token,
-    )
-
-    if (!isRecord(data) || !Array.isArray(data.evaluations)) {
-      throw new Error('INVALID_JOBS_MATCH_RESPONSE')
-    }
-
-    const jobMap = new Map(jobs.map((j) => [j.id, j]))
-    const evaluations = data.evaluations
-      .map((item) => {
-        const id = isRecord(item) && typeof item.jobId === 'string' ? item.jobId : ''
-        const ref = jobMap.get(id)
-        return normalizeEvaluation(item, {
-          jobId: id || 'unknown',
-          jobTitle: ref?.title ?? '實習職缺',
-          companyName: ref?.company ?? '企業招募',
-        })
-      })
-      .filter((e): e is JobMatchEvaluation => Boolean(e))
-      .sort((a, b) => b.matchScore - a.matchScore)
-
-    if (evaluations.length === 0) {
-      throw new Error('EMPTY_JOBS_MATCH_RESPONSE')
-    }
-
-    return {
-      evaluations,
-      analysisMode:
-        data.analysisMode === 'live_ai' ? 'live_ai' : 'prewritten_demo',
-    }
-  } catch (error) {
-    if (isNotConfiguredError(error)) {
+  if (!appConfig.apiBaseUrl) {
+    if (isDemoFallbackAllowed()) {
       return generateFallbackBatchMatch(profile, jobs)
     }
-    throw error
+    throw new ApiError({
+      code: 'NOT_CONFIGURED',
+      message: 'API 尚未串接。',
+      retryable: false,
+    })
+  }
+
+  const idToken = await resolveIdToken(token)
+
+  // 配合團隊約定：VITE_API_BASE_URL 已包含 /api（例如 http://localhost:7071/api）
+  const data = await apiRequest<unknown>(
+    'jobs/match',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, jobs }),
+    },
+    idToken,
+  )
+
+  if (!isRecord(data) || !Array.isArray(data.evaluations)) {
+    throw new ApiError({
+      code: 'INVALID_JOBS_MATCH_RESPONSE',
+      message: 'AI 回傳的職缺媒合格式不正確，請重試一次。',
+      retryable: true,
+    })
+  }
+
+  const jobMap = new Map(jobs.map((j) => [j.id, j]))
+  const evaluations = data.evaluations
+    .map((item) => {
+      const id = isRecord(item) && typeof item.jobId === 'string' ? item.jobId : ''
+      const ref = jobMap.get(id)
+      return normalizeEvaluation(item, {
+        jobId: id || 'unknown',
+        jobTitle: ref?.title ?? '實習職缺',
+        companyName: ref?.company ?? '企業招募',
+      })
+    })
+    .filter((e): e is JobMatchEvaluation => Boolean(e))
+    .sort((a, b) => b.matchScore - a.matchScore)
+
+  if (evaluations.length === 0) {
+    throw new ApiError({
+      code: 'EMPTY_JOBS_MATCH_RESPONSE',
+      message: 'AI 未回傳任何職缺媒合結果，請重試一次。',
+      retryable: true,
+    })
+  }
+
+  return {
+    evaluations,
+    analysisMode:
+      data.analysisMode === 'live_ai' ? 'live_ai' : 'prewritten_demo',
   }
 }
 
@@ -210,42 +241,57 @@ export async function analyzeCustomJd(
   rawJdText: string,
   token?: string,
 ): Promise<CustomJdAnalysisResult> {
-  try {
-    const data = await apiRequest<unknown>(
-      '/api/jobs/analyze-jd',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile, rawJdText }),
-      },
-      token,
-    )
-
-    if (!isRecord(data) || !isRecord(data.evaluation)) {
-      throw new Error('INVALID_CUSTOM_JD_RESPONSE')
-    }
-
-    const evaluation = normalizeEvaluation(data.evaluation, {
-      jobId: 'custom-jd',
-      jobTitle: '自訂貼上職缺分析',
-      companyName: '外部求職平台職缺',
-    })
-
-    if (!evaluation) {
-      throw new Error('INVALID_CUSTOM_JD_EVALUATION')
-    }
-
-    return {
-      evaluation,
-      extractedSkills: toStringArray(data.extractedSkills),
-      analysisMode:
-        data.analysisMode === 'live_ai' ? 'live_ai' : 'prewritten_demo',
-    }
-  } catch (error) {
-    if (isNotConfiguredError(error)) {
+  if (!appConfig.apiBaseUrl) {
+    if (isDemoFallbackAllowed()) {
       return generateFallbackCustomJd(profile, rawJdText)
     }
-    throw error
+    throw new ApiError({
+      code: 'NOT_CONFIGURED',
+      message: 'API 尚未串接。',
+      retryable: false,
+    })
+  }
+
+  const idToken = await resolveIdToken(token)
+
+  // 配合團隊約定：VITE_API_BASE_URL 已包含 /api（例如 http://localhost:7071/api）
+  const data = await apiRequest<unknown>(
+    'jobs/analyze-jd',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, rawJdText }),
+    },
+    idToken,
+  )
+
+  if (!isRecord(data) || !isRecord(data.evaluation)) {
+    throw new ApiError({
+      code: 'INVALID_CUSTOM_JD_RESPONSE',
+      message: 'AI 回傳的職缺健檢格式不正確，請重試一次。',
+      retryable: true,
+    })
+  }
+
+  const evaluation = normalizeEvaluation(data.evaluation, {
+    jobId: 'custom-jd',
+    jobTitle: '自訂貼上職缺分析',
+    companyName: '外部求職平台職缺',
+  })
+
+  if (!evaluation) {
+    throw new ApiError({
+      code: 'INVALID_CUSTOM_JD_EVALUATION',
+      message: 'AI 回傳的職缺健檢格式不正確，請重試一次。',
+      retryable: true,
+    })
+  }
+
+  return {
+    evaluation,
+    extractedSkills: toStringArray(data.extractedSkills),
+    analysisMode:
+      data.analysisMode === 'live_ai' ? 'live_ai' : 'prewritten_demo',
   }
 }
 
