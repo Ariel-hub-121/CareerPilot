@@ -20,11 +20,12 @@
 | --- | --- |
 | `npm --prefix backend run test:explore` | 9 項全部通過（含後端 `tsc` 編譯），涵蓋缺少／非 Bearer 授權標頭（401）、未設定 `FIREBASE_PROJECT_ID`（503）、非 JSON（415）、超長請求（413）、非法 JSON 與空題目陣列（400）、驗證通過回傳 `live_ai`（200）及 Responses API 結構化輸出整理。 |
 | `npm --prefix backend run test:bank` | 47 項全部通過，確認既有 F3 題庫載入與驗證功能不受影響。 |
+| `npm run test:jobs` | 9 項全部通過（`tests/jobs-deadline.test.cjs`），涵蓋西元／民國年格式、閏年與非法日期、台北時區跨日邊界、`soonDays` 邊界、`filterActivePostings` 與 `isStale` 判斷。 |
 | `npm run build` | 通過（`tsc -b && vite build`），確認前端 TypeScript 型別（含 F1、F2 工具與 Firebase Auth）及 Vite 正式建置輸出 `dist/` 無錯誤。 |
 
 ### 尚未驗證項目
 
-- 本分枝尚未建立前端 F1（`exploreStorage`、`exploreSchema`、`exploreDemo`）與 F2（`deadline.ts`）的自動化單元測試。
+- 本分枝尚未建立前端 F1（`exploreStorage`、`exploreSchema`、`exploreDemo`）的自動化單元測試。
 - 尚未於本機同時啟動 `func start` 與前端並呼叫真實 Firebase ID token 及 Azure OpenAI 服務進行端到端實測。
 - 尚未進行瀏覽器實機人工操作驗收（包含手機／桌面響應式版面、重新整理還原與 Firebase Google 登入）。
 - F2 職缺資料來源抓取、`JobsPage.tsx` 畫面、帳號資料隔離／Firestore 持久化及雲端後端部署尚未實作。

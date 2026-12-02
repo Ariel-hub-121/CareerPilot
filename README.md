@@ -209,6 +209,7 @@ npm run preview
 | --------------------- | ----------------------------------------------------------- |
 | `npm run dev`       | 啟動本機開發伺服器。                                        |
 | `npm run typecheck` | 檢查前端與 Vite 設定檔的 TypeScript 型別。                  |
+| `npm run test:jobs` | 執行 F2 `deadline.ts` 日期解析、時區與截止狀態單元測試。    |
 | `npm run build`     | 先檢查型別，再產生正式建置檔案至 `dist/`。                |
 | `npm run preview`   | 預覽已建置的 `dist/`，預設網址為 http://127.0.0.1:4173 。 |
 | `npm --prefix backend run typecheck` | 檢查後端 TypeScript 型別，不輸出編譯檔。 |
@@ -420,7 +421,7 @@ F1、F2 各自預留子路由。組員可在自己的功能目錄新增 `compone
 
 ## Azure Static Web Apps 部署
 
-已準備 `public/staticwebapp.config.json` 的 SPA 回退設定與基本回應標頭；Vite build 會將此檔案複製至 `dist/`，供部署後重新整理 `/explore` 等子路由時回退至 `index.html`。
+已準備 `public/staticwebapp.config.json` 的 SPA 回退設定、`platform.apiRuntime`（`node:22`）與基本回應標頭；Vite build 會將此檔案複製至 `dist/`，供部署後重新整理 `/explore` 等子路由時回退至 `index.html`。
 
 | 部署項目        | 設定值            |
 | --------------- | ----------------- |

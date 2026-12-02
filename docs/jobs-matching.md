@@ -9,7 +9,7 @@
 | 項目 | 狀態 | 說明 |
 | --- | --- | --- |
 | 職缺資料型別（`types/index.ts`） | 已實作 | 已定義 `JobSourceId`、`DeadlineKind`、`JobPosting`、`PostingStatus`。 |
-| 日期解析與狀態工具（`utils/deadline.ts`） | 已實作 | 已實作西元／民國年日期正規化、台北時區截止判定、過期職缺過濾與資料陳舊檢查。 |
+| 日期解析與狀態工具（`utils/deadline.ts`） | 已實作並通過自動測試 | 已實作西元／民國年日期正規化、台北時區截止判定、過期職缺過濾與資料陳舊檢查，並以 `npm run test:jobs`（9 項）驗證。 |
 | 讀取 F1 分析結果介面 | 已就緒 | F1 的 `exploreStorage.ts` 已匯出 `loadSavedAnalysis()`，待 F2 串接使用。 |
 | 職缺來源 adapter 與抓取流程 | 尚未實作 | 規劃對接 5 種職缺來源，尚未建立 adapter 與後端抓取排程。 |
 | 可解釋媒合介面（`JobsPage.tsx`） | 占位頁 | 目前仍顯示 `FeaturePlaceholder`，尚未實作條件篩選、推薦依據、待確認條件與準備缺口介面。 |
@@ -27,6 +27,9 @@ src/features/jobs/
 │   └── index.ts                           # JobSourceId、DeadlineKind、JobPosting、PostingStatus
 └── utils/
     └── deadline.ts                        # normalizeDate、getPostingStatus、filterActivePostings、isStale
+
+tests/
+└── jobs-deadline.test.cjs                 # deadline.ts 單元測試（npm run test:jobs，9 項）
 ```
 
 ### 2.2 F1 → F2 銜接與職缺有效狀態流
@@ -107,7 +110,6 @@ F2 實作媒合時，可透過 [exploreStorage.ts](../src/features/explore/servi
 
 ## 6. 後續待實作項目
 
-1. **自動化單元測試**：為 `deadline.ts` 補上單元測試，涵蓋西元／民國年格式、閏年與非法日期、台北時區跨日邊界、`soonDays` 邊界與 `isStale` 判斷。
-2. **資料來源 Adapter 與核准 Demo 資料**：依 `JobSourceId` 建立各來源轉換器或團隊核准的合成示範資料（確保無虛構網址與過期職缺）。
-3. **F2 頁面與可解釋媒合**：替換 `JobsPage.tsx` 占位頁，接入 F1 結果（支援尚未探索時的引導狀態）、顯示推薦依據／待確認條件／準備缺口，並對 `unknown` 截止日與 `isStale` 資料顯示明確提示。
-4. **收藏與個人歷程整合**：與 Firebase Auth / Firestore 及 H1「我的歷程」整合，支援登入後依 UID 儲存收藏職缺。
+1. **資料來源 Adapter 與核准 Demo 資料**：依 `JobSourceId` 建立各來源轉換器或團隊核准的合成示範資料（確保無虛構網址與過期職缺）。
+2. **F2 頁面與可解釋媒合**：替換 `JobsPage.tsx` 占位頁，接入 F1 結果（支援尚未探索時的引導狀態）、顯示推薦依據／待確認條件／準備缺口，並對 `unknown` 截止日與 `isStale` 資料顯示明確提示。
+3. **收藏與個人歷程整合**：與 Firebase Auth / Firestore 及 H1「我的歷程」整合，支援登入後依 UID 儲存收藏職缺。
