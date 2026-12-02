@@ -158,6 +158,33 @@ npm run dev
 
 終端機顯示啟動成功後，開啟 http://127.0.0.1:5173 。目前固定使用 5173 埠號，埠號被占用時會停止啟動。修改後端 TypeScript 後，停止後端並重新執行 `npm start`，讓編譯結果生效；目前沒有設定後端熱重載。
 
+#### 面試頁與 Azure Speech 啟動步驟
+
+若要讓模擬面試頁、Azure Speech 逐字稿與 AI 評估正常運作，除前端（`npm run dev`）外，還需補齊以下啟動與操作步驟：
+
+1. **啟動 Azurite（包含 Table 服務）**
+   - `backend/local.settings.json` 設定了 `"AzureWebJobsStorage": "UseDevelopmentStorage=true"`，而 `backend/src/azure/speechRateLimit.ts`（及 AI 評估限流 `backend/src/features/interview/evaluation-rate-limit.ts`）需要連線到 Azurite Table。
+   - 若沒有開啟 Azurite，載入題型與抽題會正常，但**開始錄音要取得 Speech Token 時會報錯（`503` 語音授權暫時無法使用）**。
+   - 可在 VS Code 開啟 Azurite Table Service，或另開終端機執行：
+
+   ```powershell
+   npx azurite
+   ```
+
+2. **啟動 Azure Functions 後端（port 7071）**
+
+   ```powershell
+   cd backend
+   npm start
+   ```
+
+   - 若後端未啟動，模擬面試頁會顯示「目前無法連線至面試服務，請稍後再試。」。
+   - 啟動後確認終端機出現 `interviewTypes`、`drawInterviewQuestion`、`speechToken`（以及 `evaluateInterview`、`health`）等路由，再回瀏覽器按「重新載入題型」或重新整理頁面即可。
+
+3. **開始錄音前的頁面條件**
+   - 網址使用 `http://127.0.0.1:5173` 或 `http://localhost:5173`（符合 `backend/local.settings.json` 的 CORS 與瀏覽器麥克風權限限制）。
+   - 先登入 Google／Firebase 帳號，再抽題並開始錄音（`POST /api/speech/token` 會強制驗證 Firebase ID Token）。
+
 ### 5. 測試健康檢查與前端 API 呼叫
 
 在另一個 PowerShell 終端機測試後端：
