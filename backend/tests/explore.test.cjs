@@ -49,10 +49,22 @@ function makeContext() {
   }
 }
 
-test('rejects missing Authorization header with 401 AUTH_REQUIRED', async () => {
+test('allows missing Authorization header as guest and rejects invalid Authorization header with 401 AUTH_REQUIRED', async () => {
+  assert.equal(
+    await authenticateExploreRequest(
+      makeRequest({ headers: { 'content-type': 'application/json' } }),
+    ),
+    'guest',
+  )
+
   const handler = createExploreAnalyzeHandler()
   const res = await handler(
-    makeRequest({ headers: { 'content-type': 'application/json' } }),
+    makeRequest({
+      headers: {
+        authorization: 'Basic abc123',
+        'content-type': 'application/json',
+      },
+    }),
     makeContext(),
   )
   assert.equal(res.status, 401)

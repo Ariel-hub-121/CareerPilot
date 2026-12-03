@@ -137,9 +137,13 @@ export async function evaluateInterviewAnswer(
   if (!answer.confirmed_text.trim() || answer.confirmed_text.length > 10_000) {
     throw new ApiError({ code: 'INTERVIEW_INVALID_ANSWER', message: '請確認非空白的回答，並將內容控制在 10,000 字內。', retryable: false })
   }
-  const { auth, getIdToken } = await import('../auth/auth')
-  if (!auth.currentUser) throw new ApiError({ code: 'AUTH_REQUIRED', message: '請先登入，再取得 AI 面試回饋。', retryable: false })
-  const token = await getIdToken()
+  let token: string | undefined
+  try {
+    const { auth, getIdToken } = await import('../auth/auth')
+    if (auth.currentUser) token = await getIdToken()
+  } catch {
+    // Firebase 未設定時以訪客身分送出面試分析
+  }
   signal?.throwIfAborted()
   const input: EvaluateConfirmedInterviewRequest = {
     attempt_id: answer.attempt_id, transcript_version: answer.transcript_version,

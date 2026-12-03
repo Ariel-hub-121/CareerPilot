@@ -54,7 +54,6 @@ export function JobsPage() {
     requestSignIn,
     requestSignOut,
   } = useAuth()
-  const needsAuth = Boolean(appConfig.apiBaseUrl)
   const isSignedIn = Boolean(user)
   const isSigningIn = pendingAction === 'sign-in'
   const isSigningOut = pendingAction === 'sign-out'
@@ -215,20 +214,9 @@ export function JobsPage() {
     setCustomJdNeedsSignIn(false)
     setIsAnalyzingJd(false)
 
-    if (needsAuth) {
-      if (authStatus === 'loading') {
-        setIsLoadingBatch(true)
-        return
-      }
-      if (authStatus !== 'authenticated') {
-        setProfileState(loadUserExploreProfile(null))
-        setEvaluations([])
-        setBatchMode(null)
-        setIsLoadingBatch(false)
-        setBatchError(null)
-        setBatchNeedsSignIn(false)
-        return
-      }
+    if (authStatus === 'loading') {
+      setIsLoadingBatch(true)
+      return
     }
     void runBatchMatch()
 
@@ -238,7 +226,7 @@ export function JobsPage() {
       batchRequestIdRef.current += 1
       customRequestIdRef.current += 1
     }
-  }, [authStatus, user?.uid, needsAuth, runBatchMatch])
+  }, [authStatus, user?.uid, runBatchMatch])
 
   const jobMap = useMemo(
     () => new Map(activeCuratedJobs.map((job) => [job.id, job])),
@@ -256,11 +244,6 @@ export function JobsPage() {
   const handleAnalyzeCustomJd = async () => {
     const trimmed = customJdText.trim()
     if (!trimmed) return
-
-    if (needsAuth && authStatus === 'unauthenticated') {
-      requestSignIn()
-      return
-    }
 
     customAbortRef.current?.abort()
     const controller = new AbortController()
@@ -325,9 +308,7 @@ export function JobsPage() {
   }
 
   const { profile, isFromExplore } = profileState
-  const isWaitingForAuth = needsAuth && authStatus === 'loading'
-  const isAuthBlocked = needsAuth && authStatus === 'unauthenticated'
-  const isAuthUnconfigured = needsAuth && authStatus === 'unconfigured'
+  const isWaitingForAuth = authStatus === 'loading'
 
   return (
     <div className="jobs-page">
@@ -357,7 +338,7 @@ export function JobsPage() {
             <button
               type="button"
               className="jobs-btn jobs-btn--ghost"
-              disabled={isLoadingBatch || isWaitingForAuth || isAuthBlocked || isAuthUnconfigured}
+              disabled={isLoadingBatch || isWaitingForAuth}
               onClick={() => void runBatchMatch()}
             >
               <RefreshCw
@@ -469,36 +450,7 @@ export function JobsPage() {
             </div>
           )}
 
-          {isAuthUnconfigured && (
-            <div className="jobs-state-box jobs-state-box--error" role="alert">
-              <AlertCircle size={32} />
-              <h3>登入服務尚未設定</h3>
-              <p>
-                登入服務尚未完成設定，目前無法進行 AI 職缺媒合；請聯絡專案管理者完成 Firebase 設定後再試。
-              </p>
-            </div>
-          )}
-
-          {isAuthBlocked && (
-            <div className="jobs-state-box">
-              <LogIn size={32} />
-              <h3>請先登入後查看 AI 職缺媒合分析</h3>
-              <p>
-                登入 Google 帳號後，系統會依據你的探索畫像與排雷條件自動評估每份實習的適配度。
-              </p>
-              <button
-                type="button"
-                className="jobs-btn jobs-btn--primary"
-                disabled={isSigningIn}
-                onClick={requestSignIn}
-              >
-                <LogIn size={16} />
-                {isSigningIn ? '登入視窗開啟中...' : '使用 Google 帳號登入'}
-              </button>
-            </div>
-          )}
-
-          {!isWaitingForAuth && !isAuthUnconfigured && !isAuthBlocked && isLoadingBatch && (
+          {!isWaitingForAuth && isLoadingBatch && (
             <div className="jobs-state-box" aria-live="polite">
               <Loader2 size={32} className="jobs-spin" />
               <h3>AI 正在比對精選實習與你的排雷條件...</h3>
@@ -506,11 +458,7 @@ export function JobsPage() {
             </div>
           )}
 
-          {!isWaitingForAuth &&
-            !isAuthUnconfigured &&
-            !isAuthBlocked &&
-            !isLoadingBatch &&
-            batchError && (
+          {!isWaitingForAuth && !isLoadingBatch && batchError && (
               <div className="jobs-state-box jobs-state-box--error" role="alert">
                 <AlertCircle size={32} />
                 <h3>媒合分析暫時無法完成</h3>
@@ -549,11 +497,7 @@ export function JobsPage() {
               </div>
             )}
 
-          {!isWaitingForAuth &&
-            !isAuthUnconfigured &&
-            !isAuthBlocked &&
-            !isLoadingBatch &&
-            !batchError && (
+          {!isWaitingForAuth && !isLoadingBatch && !batchError && (
               <div className="jobs-list">
                 {filteredEvaluations.length === 0 ? (
                   <p className="jobs-empty">此領域目前沒有符合的實習職缺。</p>
@@ -614,52 +558,30 @@ export function JobsPage() {
               <span className="jobs-custom__hint">
                 已輸入 {customJdText.trim().length} 字
               </span>
-              {isAuthBlocked ? (
-                <button
-                  type="button"
-                  className="jobs-btn jobs-btn--primary"
-                  disabled={isSigningIn}
-                  onClick={requestSignIn}
-                >
-                  <LogIn size={18} />
-                  {isSigningIn ? '登入視窗開啟中...' : '先登入 Google 以啟用 AI 健檢'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="jobs-btn jobs-btn--primary"
-                  disabled={
-                    isAnalyzingJd ||
-                    isWaitingForAuth ||
-                    isAuthUnconfigured ||
-                    customJdText.trim().length < 15
-                  }
-                  onClick={() => void handleAnalyzeCustomJd()}
-                >
-                  {isAnalyzingJd ? (
-                    <>
-                      <Loader2 size={18} className="jobs-spin" />
-                      AI 正在進行職缺健檢...
-                    </>
-                  ) : (
-                    <>
-                      <FileSearch size={18} />
-                      開始 AI 適配度與排雷健檢
-                    </>
-                  )}
-                </button>
-              )}
+              <button
+                type="button"
+                className="jobs-btn jobs-btn--primary"
+                disabled={
+                  isAnalyzingJd ||
+                  isWaitingForAuth ||
+                  customJdText.trim().length < 15
+                }
+                onClick={() => void handleAnalyzeCustomJd()}
+              >
+                {isAnalyzingJd ? (
+                  <>
+                    <Loader2 size={18} className="jobs-spin" />
+                    AI 正在進行職缺健檢...
+                  </>
+                ) : (
+                  <>
+                    <FileSearch size={18} />
+                    開始 AI 適配度與排雷健檢
+                  </>
+                )}
+              </button>
             </div>
           </div>
-
-          {isAuthUnconfigured && (
-            <div className="jobs-state-box jobs-state-box--error" role="alert">
-              <AlertCircle size={28} />
-              <p>
-                登入服務尚未完成設定，目前無法進行 AI 職缺健檢；請聯絡專案管理者完成 Firebase 設定後再試。
-              </p>
-            </div>
-          )}
 
           {customJdError && (
             <div className="jobs-state-box jobs-state-box--error" role="alert">
@@ -691,7 +613,7 @@ export function JobsPage() {
             </div>
           )}
 
-          {!isAuthBlocked && !isAuthUnconfigured && customJdResult && !isAnalyzingJd && (
+          {customJdResult && !isAnalyzingJd && (
             <div className="jobs-custom__result">
               <div className="jobs-custom__result-head">
                 <h3>職缺健檢診斷報告</h3>

@@ -14,7 +14,6 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { PageHeading } from '../../shared/PageHeading'
-import { FeaturePlaceholder } from '../../shared/FeaturePlaceholder'
 import { ApiError } from '../../services/api'
 import { useAuth } from '../auth/AuthProvider'
 import { saveExplorationHistory } from '../history/services/historyApi'
@@ -273,21 +272,36 @@ export function ExplorePage() {
 
       {stage === 'intro' && (
         <div className="explore-intro">
-          <FeaturePlaceholder
-            icon={Sparkles}
-            title="每一段經驗，都有值得整理的地方。"
-            description="接下來，你可以透過引導問答整理經驗，由 AI 萃取個人亮點與履歷素材，並精準媒合適合的實習職缺。"
-            steps={['引導問答', 'AI 個人亮點摘要', '實習職缺精準媒合']}
-          />
-          <div className="explore-actions">
-            <button
-              type="button"
-              className="explore-button explore-button--primary"
-              onClick={() => setState((prev) => ({ ...prev, stage: 'questions' }))}
-            >
-              {Object.keys(answers).length > 0 ? '繼續未完成的問答' : '開始問答'}
-            </button>
+          <div className="process-strip">
+            {['引導問答', 'AI 個人亮點摘要', '實習職缺精準媒合'].map(
+              (label, index) => (
+                <div key={label}>
+                  <span>{String(index + 1).padStart(2, '0')}</span>
+                  {label}
+                </div>
+              ),
+            )}
           </div>
+          <section className="empty-state panel">
+            <div className="empty-icon">
+              <Sparkles size={32} strokeWidth={1.5} />
+            </div>
+            <h2>每一段經驗，都有值得整理的地方。</h2>
+            <p>
+              接下來，你可以透過引導問答整理經驗，由 AI 萃取個人亮點與履歷素材，並精準媒合適合的實習職缺。
+            </p>
+            <div className="explore-actions">
+              <button
+                type="button"
+                className="explore-button explore-button--primary"
+                onClick={() =>
+                  setState((prev) => ({ ...prev, stage: 'questions' }))
+                }
+              >
+                {Object.keys(answers).length > 0 ? '繼續未完成的問答' : '開始問答'}
+              </button>
+            </div>
+          </section>
         </div>
       )}
 

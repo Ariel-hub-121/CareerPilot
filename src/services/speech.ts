@@ -17,9 +17,13 @@ interface SpeechCallbacks {
 }
 
 async function fetchSpeechToken(signal: AbortSignal): Promise<SpeechToken> {
-  const { auth, getIdToken } = await import('../features/auth/auth')
-  if (!auth.currentUser) throw new Error('請先登入，再啟用 Azure Speech 語音辨識。')
-  const idToken = await getIdToken()
+  let idToken: string | undefined
+  try {
+    const { auth, getIdToken } = await import('../features/auth/auth')
+    if (auth.currentUser) idToken = await getIdToken()
+  } catch {
+    // Firebase 未設定時以訪客身分換取語音授權
+  }
   signal.throwIfAborted()
   const result = await apiRequest<unknown>('speech/token', { method: 'POST', signal }, idToken)
   signal.throwIfAborted()

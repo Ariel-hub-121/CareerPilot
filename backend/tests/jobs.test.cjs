@@ -75,11 +75,21 @@ function makeContext() {
   }
 }
 
-test('jobs/match rejects missing Authorization header with 401 AUTH_REQUIRED', async () => {
+test('jobs/match allows missing Authorization header as guest and rejects invalid Authorization header with 401 AUTH_REQUIRED', async () => {
+  assert.equal(
+    await authenticateJobsRequest(
+      makeRequest({ headers: { 'content-type': 'application/json' } }),
+    ),
+    'guest',
+  )
+
   const handler = createJobsMatchHandler()
   const res = await handler(
     makeRequest({
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        authorization: 'Basic abc123',
+        'content-type': 'application/json',
+      },
       body: JSON.stringify({ profile: SAMPLE_PROFILE, jobs: SAMPLE_JOBS }),
     }),
     makeContext(),
