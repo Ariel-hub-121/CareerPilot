@@ -17,6 +17,7 @@ import { ApiError } from '../../services/api'
 import { PageHeading } from '../../shared/PageHeading'
 import type { AnalysisMode } from '../../types/domain'
 import { useAuth } from '../auth/AuthProvider'
+import { fetchExplorationHistory } from '../history/services/historyApi'
 import { JobMatchCard } from './components/JobMatchCard'
 import { CURATED_INTERNSHIP_JOBS, JOB_CATEGORIES } from './data/jobs'
 import {
@@ -89,19 +90,75 @@ export function JobsPage() {
     [],
   )
 
+  const resolveLatestProfile = useCallback(
+    async (signal?: AbortSignal) => {
+      const local = loadUserExploreProfile(user?.uid)
+      if (local.isFromExplore || !user?.uid || !appConfig.apiBaseUrl) {
+        return local
+      }
+
+      // 本機無該帳號 F1 暫存時（例如換裝置或清快取後登入），嘗試從雲端歷程補讀最新一筆探索報告
+      try {
+        const cloudItems = await fetchExplorationHistory(user.uid, signal)
+        const newest = cloudItems[0]?.result
+        if (!newest) return local
+        return {
+          isFromExplore: true,
+          profile: {
+            headline: newest.headline,
+            recommendedRoles: Array.isArray(newest.recommendedRoles)
+              ? newest.recommendedRoles
+              : [],
+            hardSkills: Array.isArray(newest.hardSkills)
+              ? newest.hardSkills
+              : [],
+            softSkills: Array.isArray(newest.softSkills)
+              ? newest.softSkills
+              : [],
+            resumeBullets: Array.isArray(newest.resumeBullets)
+              ? newest.resumeBullets
+              : [],
+            preferences: {
+              primaryGoal: newest.preferences?.primaryGoal ?? '',
+              workStyle: newest.preferences?.workStyle ?? '',
+              dealBreakers: Array.isArray(newest.preferences?.dealBreakers)
+                ? newest.preferences.dealBreakers
+                : [],
+            },
+          },
+        }
+      } catch (cloudError) {
+        if (
+          signal?.aborted ||
+          (cloudError instanceof DOMException &&
+            cloudError.name === 'AbortError')
+        ) {
+          throw cloudError
+        }
+        // 雲端探索歷程暫不可用時，不阻斷媒合，維持預設測試畫像
+        return local
+      }
+    },
+    [user?.uid],
+  )
+
   const runBatchMatch = useCallback(async () => {
     batchAbortRef.current?.abort()
     const controller = new AbortController()
     batchAbortRef.current = controller
 
     const requestId = ++batchRequestIdRef.current
-    const latest = loadUserExploreProfile(user?.uid)
-    setProfileState(latest)
     setIsLoadingBatch(true)
     setBatchError(null)
     setBatchNeedsSignIn(false)
 
     try {
+      const latest = await resolveLatestProfile(controller.signal)
+      if (batchRequestIdRef.current !== requestId || controller.signal.aborted) {
+        return
+      }
+      setProfileState(latest)
+
       const result = await matchCuratedJobs(
         latest.profile,
         activeCuratedJobs,
@@ -145,7 +202,7 @@ export function JobsPage() {
         setIsLoadingBatch(false)
       }
     }
-  }, [activeCuratedJobs, isSignedIn, user?.uid])
+  }, [activeCuratedJobs, isSignedIn, resolveLatestProfile])
 
   // 登入狀態或帳號變更時清理上一位使用者的私人分析快取，並中止過期請求
   useEffect(() => {
@@ -214,8 +271,17 @@ export function JobsPage() {
     setCustomJdError(null)
     setCustomJdNeedsSignIn(false)
     try {
+      const activeProfileState = profileState.isFromExplore
+        ? profileState
+        : await resolveLatestProfile(controller.signal)
+      if (customRequestIdRef.current !== requestId || controller.signal.aborted) {
+        return
+      }
+      if (activeProfileState.isFromExplore && !profileState.isFromExplore) {
+        setProfileState(activeProfileState)
+      }
       const result = await analyzeCustomJd(
-        profileState.profile,
+        activeProfileState.profile,
         trimmed,
         undefined,
         controller.signal,

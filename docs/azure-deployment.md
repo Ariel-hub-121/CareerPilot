@@ -2,19 +2,19 @@
 
 > 本文件整理 CareerPilot 前端（Vite React SPA）與後端（`backend/` Node.js Azure Functions v4）的兩種 Azure 部署架構比較、環境變數配置與 `VITE_API_BASE_URL` 路徑約定，供團隊評估與上線設定使用。
 >
-> 更新日期：2026-12-02｜對應分枝：`ask&matching`
+> 更新日期：2026-12-03｜預設採用方案 A（SWA Managed Functions）
 
 ## 1. 部署方案比較總覽
 
-| 比較項目 | 方案 A：Azure Static Web Apps（Managed Functions） | 方案 B：SWA 前端 + 獨立 Azure Function App |
-| --- | --- | --- |
-| **架構** | 前後端部署在同一個 Static Web App | SWA 只託管前端靜態檔，後端部署於獨立 Function App |
-| **CORS 設定** | 不需要（前後端同網域，`/api/*` 自動轉發） | 必須在 Function App CORS 加入 SWA 公開網域 |
-| **前端 `VITE_API_BASE_URL`** | `/api`（同網域相對路徑） | `https://<your-func-app>.azurewebsites.net/api` |
-| **單次請求逾時** | 約 45 秒 | 可依方案延長（適合較耗時的 AI 呼叫） |
-| **支援 Trigger** | 僅支援 HTTP Trigger | 支援 Timer Trigger 等完整功能（例如 F2 定時爬蟲） |
-| **Node 版本彈性** | 依 SWA 託管支援版本（透過 `staticwebapp.config.json` 指定） | 可自由選用較新版本（如 Node 22／24） |
-| **適用情境** | Demo Day 快速上線、僅需 HTTP API、不想處理 CORS | AI 回應可能超過 45 秒、需跑排程任務或完整 Function 功能 |
+| 比較項目                             | 方案 A：Azure Static Web Apps（Managed Functions）            | 方案 B：SWA 前端 + 獨立 Azure Function App              |
+| ------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------- |
+| **架構**                       | 前後端部署在同一個 Static Web App                             | SWA 只託管前端靜態檔，後端部署於獨立 Function App       |
+| **CORS 設定**                  | 不需要（前後端同網域，`/api/*` 自動轉發）                   | 必須在 Function App CORS 加入 SWA 公開網域              |
+| **前端 `VITE_API_BASE_URL`** | `/api`（同網域相對路徑）                                    | `https://<your-func-app>.azurewebsites.net/api`       |
+| **單次請求逾時**               | 約 45 秒                                                      | 可依方案延長（適合較耗時的 AI 呼叫）                    |
+| **支援 Trigger**               | 僅支援 HTTP Trigger                                           | 支援 Timer Trigger 等完整功能（例如 F2 定時爬蟲）       |
+| **Node 版本彈性**              | 依 SWA 託管支援版本（透過 `staticwebapp.config.json` 指定） | 可自由選用較新版本（如 Node 22／24）                    |
+| **適用情境**                   | Demo Day 快速上線、僅需 HTTP API、不想處理 CORS               | AI 回應可能超過 45 秒、需跑排程任務或完整 Function 功能 |
 
 ---
 
@@ -70,7 +70,7 @@ Vite 會在 `npm run build` 建置階段將 `VITE_*` 編入靜態檔，放進 Az
 - `AZURE_OPENAI_API_KEY`
 - `AZURE_OPENAI_BASE_URL`（須為 `https://<your-resource>.openai.azure.com/openai/v1/`）
 - `AZURE_OPENAI_DEPLOYMENT`
-- （若部署 F3 語音、限流與面試紀錄保存功能，另需補上 `AZURE_SPEECH_KEY`、`AZURE_SPEECH_REGION`、`SPEECH_RATE_LIMIT_STORAGE_CONNECTION_STRING`、`HISTORY_STORAGE_CONNECTION_STRING` 或 `AzureWebJobsStorage`，並於 Azure Storage Account 的 **Lifecycle management** 設定 `interview-audio/` 前綴超過 30 天自動刪除）
+- （部署 F3 語音、限流與 H1 個人歷程保存功能需補上 `AZURE_SPEECH_KEY`、`AZURE_SPEECH_REGION`、`SPEECH_RATE_LIMIT_STORAGE_CONNECTION_STRING`、`HISTORY_STORAGE_CONNECTION_STRING` 或 `AzureWebJobsStorage`；其中 `HISTORY_STORAGE_CONNECTION_STRING`／`AzureWebJobsStorage` 同時供 `ExplorationHistory`、`FavoriteJobs`、`InterviewHistory` 三張 Azure Table 與私有 Blob 容器 `interview-audio` 使用，並於 Azure Storage Account 的 **Lifecycle management** 設定 `interview-audio/` 前綴超過 30 天自動刪除）
 
 ### 2.4 方案 A 注意事項與檢查點
 
@@ -108,16 +108,18 @@ Vite 會在 `npm run build` 建置階段將 `VITE_*` 編入靜態檔，放進 Az
 - **前端呼叫 `apiRequest(path)` 時，路徑不帶 `/api/` 前綴**：
   - 健康檢查：`apiRequest('health')` → `/api/health`
   - F1 探索分析（[exploreApi.ts](../src/features/explore/services/exploreApi.ts)）：`apiRequest('explore/analyze', ...)` → `/api/explore/analyze`
-  - F3 模擬面試（[interview.api.ts](../src/features/interview/interview.api.ts)）：`apiRequest('interview/types')` → `/api/interview/types`
+  - F2 職缺媒合與 JD 健檢（[jobsApi.ts](../src/features/jobs/services/jobsApi.ts)）：`apiRequest('jobs/match', ...)`、`apiRequest('jobs/analyze-jd', ...)`
+  - F3 模擬面試（[interview.api.ts](../src/features/interview/interview.api.ts)）：`apiRequest('interview/types')`、`apiRequest('interview/questions/draw', ...)`、`apiRequest('interview/evaluate', ...)`
+  - H1 個人歷程（[historyApi.ts](../src/features/history/services/historyApi.ts)、[interviewHistory.api.ts](../src/features/interview/interviewHistory.api.ts)）：`apiRequest('history/explorations', ...)`、`apiRequest('history/favorites', ...)`、`apiRequest('interview/history', ...)`
 
 ---
 
-## 5. 目前 `ask&matching` 分枝就緒狀態（採用方案 A 預設）
+## 5. 目前專案就緒狀態（採用方案 A 預設）
 
-- [x] Workflow 已設定 `api_location: "backend"`、`api_build_command: "npm run build"` 與 `VITE_*` 建置變數注入。
-- [x] `public/staticwebapp.config.json` 已加入 `"platform": { "apiRuntime": "node:22" }`。
-- [x] `backend/host.json` 已移除註解並驗證為合法 JSON。
-- [x] F1（`explore/analyze`）與 F3（`interview/*`）已統一 `VITE_API_BASE_URL` 路徑慣例。
-- [ ] 於 GitHub Repository Variables 填入正式 `VITE_API_BASE_URL`（方案 A 填 `/api`）與 `VITE_FIREBASE_*`。
-- [ ] 於 Azure Portal Static Web App 的 Environment variables 填入 `FIREBASE_PROJECT_ID` 與 `AZURE_OPENAI_*`。
-- [ ] 於 Firebase Console → Authentication → Settings → Authorized domains 加入 SWA 正式公開網域。
+- [X] Workflow 已設定 `api_location: "backend"`、`api_build_command: "npm run build"` 與 `VITE_*` 建置變數注入。
+- [X] `public/staticwebapp.config.json` 已加入 `"platform": { "apiRuntime": "node:22" }`。
+- [X] `backend/host.json` 已移除註解並驗證為合法 JSON。
+- [X] F1、F2、F3 與 H1 全部前端 API 呼叫已統一 `VITE_API_BASE_URL` 路徑慣例。
+- [X] 於 GitHub Repository Variables 填入正式 `VITE_API_BASE_URL`（方案 A 填 `/api`）與 `VITE_FIREBASE_*`。
+- [X] 於 Azure Portal Static Web App 的 Environment variables 填入 `FIREBASE_PROJECT_ID`、`AZURE_OPENAI_*`、`AZURE_SPEECH_*` 與 `HISTORY_STORAGE_CONNECTION_STRING`／`AzureWebJobsStorage`。
+- [X] 於 Firebase Console → Authentication → Settings → Authorized domains 加入 SWA 正式公開網域。

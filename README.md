@@ -2,19 +2,13 @@
 
 實習探索與準備助手，Microsoft × NCU AI Innovation Demo Day。
 
-前端使用 **React + TypeScript + Vite**，後端使用 **Node.js + TypeScript + Azure Functions v4**。前後端在同一個版本庫中，各自維護套件與啟動指令。
-
-目前已實作 Firebase Google 登入／登出與登入狀態監聽、後端的 `GET /api/health`、**F1 探索問答與個人亮點報告**（含 5 維度 20 題題庫、示範模式整理、`localStorage` v2 暫存與具 Firebase ID token 驗證的 `POST /api/explore/analyze`）、**F2 職缺媒合與截止日工具**（含可解釋職缺媒合介面、自訂 JD 健檢 API 與日期狀態判定）、**F3 模擬面試**（題庫與抽題 API、限時錄音、Azure Speech 即時辨識、逐字稿校正、AI 回饋評估與個人面試紀錄保存），以及 **H1 我的歷程（面試紀錄分頁）**（透過經驗證的 Firebase UID 隔離讀取 Azure Table Storage 文字紀錄與經同意保存於私有 Azure Blob Storage 的錄音檔，支援播放、刪除與登出清空快取）。詳細說明見 [F1 探索說明](docs/explore.md)、[F2 職缺基礎說明](docs/jobs-matching.md)、[F3 評估規範](docs/interview-evaluation-rules.md) 與 [Azure 部署指南](docs/azure-deployment.md)。Firebase 實際登入與瀏覽器端 API 連線，仍須依本機設定進行驗證。
-
-## 快速開始
+前端使用 **React + TypeScript + Vite**，後端使用 **Node.js + TypeScript + Azure Functions v4**。前後端在同一個版本庫中，各自維護套件與啟動指令。快速開始
 
 以下步驟直接在 **VS Code 的整合式終端機（Terminal）** 操作，請依序執行。每位組員都需要在自己的電腦完成首次設定；同一份本機專案切換 branch 時，通常不必重新安裝。
 
 VS Code Terminal 是終端介面，裡面可使用 PowerShell、Command Prompt（CMD）、Git Bash 等 shell。下方的 `node`、`npm` 與 `git` 指令可在這些 shell 中執行；建立設定檔則使用 VS Code 檔案總管操作。
 
 ### 1. 開啟專案並確認環境
-
-先取得團隊專案，在 VS Code 選擇「開啟資料夾」，開啟含有 `package.json` 的專案根目錄，再選擇「終端機 → 新增終端機」。
 
 建議團隊統一使用 **Node.js 24**，前端最低需求為 22.12；後端使用 Node.js 24 型別。確認 VS Code 檔案總管最上層有 `package.json`，且終端機位於該專案資料夾，再逐行貼上以下指令確認版本：
 
@@ -89,11 +83,11 @@ Copy-Item .\backend\local.settings.example.json .\backend\local.settings.json
 
 在 `backend/local.settings.json` 的 `Values` 補上以下設定，正式部署時則放在 Function App 的應用程式設定：
 
-| 變數 | 用途 |
-| --- | --- |
-| `AZURE_SPEECH_KEY` | Azure Speech 資源的 Key，僅由後端讀取。 |
-| `AZURE_SPEECH_REGION` | 同一個 Speech 資源的區域，例如 `eastasia`；換 Token 位址由此建立。 |
-| `FIREBASE_PROJECT_ID` | 與前端登入使用的 Firebase Project ID 相同，供後端驗證 ID token。 |
+| 變數                                            | 用途                                                                                                     |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `AZURE_SPEECH_KEY`                            | Azure Speech 資源的 Key，僅由後端讀取。                                                                  |
+| `AZURE_SPEECH_REGION`                         | 同一個 Speech 資源的區域，例如 `eastasia`；換 Token 位址由此建立。                                     |
+| `FIREBASE_PROJECT_ID`                         | 與前端登入使用的 Firebase Project ID 相同，供後端驗證 ID token。                                         |
 | `SPEECH_RATE_LIMIT_STORAGE_CONNECTION_STRING` | 儲存限流計數的 Azure Storage 連線字串；留空時使用 `AzureWebJobsStorage`。需有建立與讀寫 Table 的權限。 |
 
 本機可將 `AzureWebJobsStorage` 設為 `UseDevelopmentStorage=true`，並啟動包含 Table 服務的 Azurite。此 API 強制驗證正式 Firebase ID token；設定了 `FIREBASE_AUTH_EMULATOR_HOST` 時會拒絕發出 Speech Token。
@@ -145,7 +139,6 @@ F3 面試紀錄與 H1「我的歷程 → 面試紀錄」採用後端驗證 Fireb
    ```powershell
    npx azurite
    ```
-
 2. **終端機 B：啟動 Azure Functions 後端（port 7071）**
 
    ```sh
@@ -160,7 +153,6 @@ F3 面試紀錄與 H1「我的歷程 → 面試紀錄」採用後端驗證 Fireb
    npm run build
    & "$env:ProgramFiles\Microsoft\Azure Functions Core Tools\func.exe" start
    ```
-
 3. **終端機 C：在專案根目錄啟動前端（port 5173）**
 
    ```sh
@@ -214,15 +206,15 @@ await (await import('/src/services/api.ts')).apiRequest('health')
 
 **安裝是以本機專案資料夾為單位，不是每個 branch 各安裝一次。** 同一個資料夾切換分支時，前後端的 `node_modules/`、前端本機環境設定與 `backend/local.settings.json` 通常會保留；它們已被 Git 忽略，不會隨分支切換成另一份。
 
-| 情境                                                                                | 需要執行的指令或操作                                    |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| 每位組員首次取得專案                                                                | 完成上方步驟 1～5。                                     |
-| 同一份專案，隔天繼續開發                                                            | 開三個終端機分別執行：`npx azurite`、`cd backend && npm start`、`npm run dev`。 |
-| 切換 branch，套件清單沒有變更                                                       | 重啟前後端，不必重裝套件。                              |
-| 切換 branch、pull 或 merge 後，有套件變更                                            | 前端變更在根目錄執行 `npm ci`；後端變更執行 `npm --prefix backend ci`。 |
-| 不確定目前套件是否符合分支                                                          | 可重新執行 `npm ci`，依目前分支的 lockfile 重裝套件。 |
-| 換電腦、重新 clone，或另開一份 clone／Git worktree                                  | 在新的專案資料夾重新安裝套件、建立本機設定。            |
-| `.env.example` 或 `local.settings.example.json` 新增變數                              | 補進對應本機設定，填值後重啟對應服務，不覆蓋原有設定。   |
+| 情境                                                         | 需要執行的指令或操作                                                                  |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| 每位組員首次取得專案                                         | 完成上方步驟 1～5。                                                                   |
+| 同一份專案，隔天繼續開發                                     | 開三個終端機分別執行：`npx azurite`、`cd backend && npm start`、`npm run dev`。 |
+| 切換 branch，套件清單沒有變更                                | 重啟前後端，不必重裝套件。                                                            |
+| 切換 branch、pull 或 merge 後，有套件變更                    | 前端變更在根目錄執行 `npm ci`；後端變更執行 `npm --prefix backend ci`。           |
+| 不確定目前套件是否符合分支                                   | 可重新執行 `npm ci`，依目前分支的 lockfile 重裝套件。                               |
+| 換電腦、重新 clone，或另開一份 clone／Git worktree           | 在新的專案資料夾重新安裝套件、建立本機設定。                                          |
+| `.env.example` 或 `local.settings.example.json` 新增變數 | 補進對應本機設定，填值後重啟對應服務，不覆蓋原有設定。                                |
 
 切換分支前先按 Ctrl+C 停止開發伺服器，並妥善提交或暫存目前修改。團隊版本庫建立後，例如切換到已存在的探索功能分支：
 
@@ -269,21 +261,24 @@ npm run preview
 
 預設開啟 http://127.0.0.1:4173 ，停止預覽按 Ctrl+C。只想檢查型別時可使用 `npm run typecheck`。
 
-| 指令                  | 用途                                                        |
-| --------------------- | ----------------------------------------------------------- |
-| `npm run dev`       | 啟動本機開發伺服器。                                        |
-| `npm run typecheck` | 檢查前端與 Vite 設定檔的 TypeScript 型別。                  |
-| `npm run test:media` | 測試錄音、倒數、Speech SDK 串接及面試頁逐字稿流程；不呼叫 Azure。 |
-| `npm run test:jobs` | 執行 F2 `deadline.ts` 日期解析、時區與截止狀態單元測試。    |
-| `npm run build`     | 先檢查型別，再產生正式建置檔案至 `dist/`。                |
-| `npm run preview`   | 預覽已建置的 `dist/`，預設網址為 http://127.0.0.1:4173 。 |
-| `npm --prefix backend run typecheck` | 檢查後端 TypeScript 型別，不輸出編譯檔。 |
-| `npm --prefix backend run build` | 編譯後端程式至 `backend/dist/`。 |
-| `npm --prefix backend start` | 先編譯後端，再啟動 Azure Functions。 |
-| `npm --prefix backend run test:bank` | 先編譯，再執行題庫載入、資料格式、引用與發布驗證測試；使用合成測試資料。 |
-| `npm --prefix backend run test:speech` | 先編譯，再測試 Speech 換 Token、Firebase 驗證、限流與錯誤回應；使用模擬服務，不呼叫 Azure。 |
-| `npm --prefix backend run test:explore` | 先編譯，再執行 F1 探索分析 API 的 Firebase ID token 驗證、請求檢查與回應整理測試。 |
-| `npm --prefix backend run test:jobs` | 先編譯，再執行 F2 職缺媒合與自訂 JD 健檢 API 的驗證與結構化輸出測試。 |
+| 指令                                      | 用途                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `npm run dev`                           | 啟動本機開發伺服器。                                                                        |
+| `npm run typecheck`                     | 檢查前端與 Vite 設定檔的 TypeScript 型別。                                                  |
+| `npm run test:media`                    | 測試錄音、倒數、Speech SDK 串接、語速量測及面試頁逐字稿流程；不呼叫 Azure。                 |
+| `npm run test:feedback`                 | 測試 F3 回饋面板來源標示、版本隔離、原句引用核對與客觀語音量測呈現。                        |
+| `npm run test:evaluation`               | 測試 F3 確認稿 AI 評估前端流程、重複提交防護與請求中止。                                    |
+| `npm run test:jobs`                     | 執行 F2 `deadline.ts` 日期解析、時區與截止狀態單元測試。                                  |
+| `npm run build`                         | 先檢查型別，再產生正式建置檔案至 `dist/`。                                                |
+| `npm run preview`                       | 預覽已建置的 `dist/`，預設網址為 http://127.0.0.1:4173 。                                 |
+| `npm --prefix backend run typecheck`    | 檢查後端 TypeScript 型別，不輸出編譯檔。                                                    |
+| `npm --prefix backend run build`        | 編譯後端程式至 `backend/dist/`。                                                          |
+| `npm --prefix backend start`            | 先編譯後端，再啟動 Azure Functions。                                                        |
+| `npm --prefix backend run test:bank`    | 先編譯，再執行題庫載入、資料格式、引用與發布驗證測試；使用合成測試資料。                    |
+| `npm --prefix backend run test:speech`  | 先編譯，再測試 Speech 換 Token、Firebase 驗證、限流與錯誤回應；使用模擬服務，不呼叫 Azure。 |
+| `npm --prefix backend run test:explore` | 先編譯，再執行 F1 探索分析 API 的 Firebase ID token 驗證、請求檢查與回應整理測試。          |
+| `npm --prefix backend run test:jobs`    | 先編譯，再執行 F2 職缺媒合與自訂 JD 健檢 API 的驗證與結構化輸出測試。                       |
+| `npm --prefix backend run test:history` | 先編譯，再執行 H1 探索紀錄與收藏職缺 API 的授權、Zod 驗證、UID 隔離與刪除測試。             |
 
 前後端的 `node_modules/` 與 `dist/` 由工具產生，透過安裝或重新建置更新。後端題庫測試使用 `npm --prefix backend run test:bank`；`npm test` 仍是初始化時的占位指令。題庫測試通過不代表正式題庫已完成人工審查。
 
@@ -312,8 +307,9 @@ npm run preview
 ├── backend/                     # Azure Functions 後端，獨立套件與編譯設定
 ├── .github/workflows/           # Azure Static Web Apps 前端部署流程
 ├── docs/                        # 專案文件
+│   ├── azure-deployment.md      # Azure Static Web Apps / Function App 部署方案與環境變數設定
 │   ├── explore.md               # F1 探索問答與 Azure OpenAI 分析說明
-│   ├── jobs-matching.md         # F2 職缺媒合基礎模型與截止日工具說明
+│   ├── jobs-matching.md         # F2 可解釋職缺媒合、外部 JD 健檢與截止日工具說明
 │   ├── interview-evaluation-rules.md # F3 評估設計與輸入輸出規範
 │   └── verification.md          # 專案與歷史骨架的驗證紀錄與待驗收清單
 ├── node_modules/                # 安裝產生的套件目錄，不提交 Git
@@ -344,8 +340,11 @@ src/
 │   │   ├── services/           # exploreApi、exploreDemo、exploreSchema、exploreStorage
 │   │   └── types/              # F1 專用型別
 │   ├── jobs/
-│   │   ├── JobsPage.tsx        # F2 職缺媒合占位頁
-│   │   ├── types/              # JobPosting、JobSourceId、DeadlineKind、PostingStatus
+│   │   ├── JobsPage.tsx        # F2 雙軌職缺媒合（精選實習＋貼上外部 JD 健檢＋雲端畫像補讀）
+│   │   ├── components/         # JobMatchCard 可解釋診斷卡片與雲端收藏按鈕
+│   │   ├── data/               # jobs.ts（10 筆精選示範職缺與預設測試畫像）
+│   │   ├── services/           # jobsApi.ts（媒合與 JD 健檢 API 呼叫與離線示範回退）
+│   │   ├── types/              # JobPosting、InternshipJob、JobMatchEvaluation 等型別
 │   │   └── utils/              # deadline.ts（西元／民國年解析與台北時區狀態判定）
 │   ├── interview/
 │   │   ├── InterviewPage.tsx   # F3 模擬面試（抽題、錄音、逐字稿校正、AI 回饋與歷程保存）
@@ -354,7 +353,8 @@ src/
 │   │   ├── components/         # AudioRecorder、TranscriptEditor、FeedbackPanel 等元件
 │   │   └── hooks/              # 倒數、錄音、Speech 辨識、逐字稿與 AI 評估 Hooks
 │   ├── history/
-│   │   └── HistoryPage.tsx     # H1 我的歷程（面試紀錄列表、錄音播放、刪除與登出清快取）
+│   │   ├── HistoryPage.tsx     # H1 我的歷程（探索、收藏、面試三分頁雲端列表、播放、刪除與清快取）
+│   │   └── services/           # historyApi.ts（雲端 Azure Table 串接）與 historyStorage.ts（離線回退）
 │   └── auth/
 │       ├── AuthProvider.tsx    # 登入狀態、載入狀態、錯誤與重複操作處理
 │       └── auth.ts             # Google 登入、登出、狀態監聽及取得 ID token
@@ -393,26 +393,28 @@ backend/
     │   ├── explore/
     │   │   ├── api.ts          # POST /api/explore/analyze（含 Firebase ID token 驗證）
     │   │   └── explore.ts      # F1 請求驗證、Prompt 與 Structured Output 整理
+    │   ├── history/
+    │   │   ├── api.ts          # GET/POST/DELETE /api/history/explorations 與 /api/history/favorites
+    │   │   └── storage.ts      # Azure Table Storage（ExplorationHistory、FavoriteJobs）封裝
     │   ├── jobs/
     │   │   ├── api.ts          # POST /api/jobs/match、POST /api/jobs/analyze-jd
     │   │   └── jobs.ts         # F2 職缺媒合與自訂 JD 健檢邏輯
     │   └── interview/
     │       ├── api.ts          # GET /api/interview/types、POST /api/interview/questions/draw
     │       ├── evaluation.api.ts # POST /api/interview/evaluate（含 Firebase 驗證與限流）
+    │       ├── evaluation-rate-limit.ts # 面試評估獨立 Table Storage 限流
     │       ├── evaluation.ts   # AI 面試評估與原句引文核對
     │       ├── history.api.ts  # 面試紀錄與錄音檔 CRUD HTTP API（強制 Firebase 驗證）
     │       ├── history.storage.ts # Azure Table + 私有 Blob Storage 存取封裝
     │       └── interview-prompt.ts # 驗證評估輸入並組合 Prompt
     └── data/
-        ├── interview-bank.json # 合併題庫：題目、題型、規準、來源與發布清單
+        ├── interview-bank.json # 合併題庫：120 題、6 題型、4 規準（status: published）
         └── interview-questions.json # 轉換前的 120 題草稿，保留作為遷移依據
 ```
 
-API 入口統一放在 `backend/src/azure-functions/`，業務邏輯放在 `backend/src/features/`。`src/index.ts` 目前匯入 `./azure-functions/health.js`；TypeScript 會解析對應 `.ts`，編譯後由 Node.js 載入 `.js`。新增 API 時，也要在後端入口加入匯入。
+共用健康檢查入口放在 `backend/src/azure-functions/`，各功能 API 與業務邏輯放在 `backend/src/features/`，並統一由 `backend/src/index.ts` 匯入註冊（TypeScript 解析對應 `.ts`，編譯後由 Node.js 載入 `.js`）。
 
-題庫由後端維護，尚未提供題庫查詢 API。`interview-prompt.ts` 目前只驗證輸入並組合訊息，沒有呼叫 Azure OpenAI。完整評估設計見 [F3 評估規範](docs/interview-evaluation-rules.md)，其中的規劃架構與 API 不代表已全部實作。
-
-`backend/src/features/interview/interview-bank.ts` 提供合併題庫的載入與驗證。唯一的題庫資料入口為 `backend/src/data/interview-bank.json`，包含 `release`、`sources`、`types`、`rubrics`、`questions`；後端編譯會將 JSON 複製到 `dist/data/interview-bank.json`。合併資料已納入既有 120 題、六種題型與四套規準，狀態保持 `draft`。原題的 ID、版本、文字與觀察重點保持不變，舊 `criteria` 改放 `evaluation_focus`，並依題型建立固定規準參照。
+`backend/src/features/interview/interview-bank.ts` 提供合併題庫的載入與驗證。唯一的題庫資料入口為 `backend/src/data/interview-bank.json`，包含 `release`、`sources`、`types`、`rubrics`、`questions`（目前 `status` 為 `published`，納入 120 題、6 種題型與 4 套規準）；後端編譯會將 JSON 複製到 `dist/data/interview-bank.json`。原題的 ID、版本、文字與觀察重點保持不變，舊 `criteria` 改放 `evaluation_focus`，並依題型建立固定規準參照。
 
 `interview-questions.json` 保留作為轉換前的參考資料；新增題目或修訂內容請編輯合併題庫，不要維護兩份正式來源。合併資料中的各面向 0～3 級描述由 AI 依評估規範補寫，尚待人工審查。來源區分既有 AI 草稿、規準設計草稿及外部方法參考；保留先前的查核註記，但沒有重新查核網站，也沒有將方法參考網站標為個別題目的出處。
 
@@ -432,11 +434,11 @@ index.html
 
 功能頁需要呼叫後端時，可透過 `src/services/api.ts` 的 `apiRequest<T>(path, options, token)` 發送請求。API 基底網址由 `src/config/app-config.ts` 讀取 `VITE_API_BASE_URL`。例如 `apiRequest('health')` 會呼叫本機的 `http://localhost:7071/api/health`；不要在 path 再加一次 `/api`。
 
-`token` 參數可傳入 `src/features/auth/auth.ts` 取得的 Firebase ID token，請求工具會加入 Bearer header。目前 Speech Token API、F1 `POST /api/explore/analyze`、F2 職缺分析 API、F3 `POST /api/interview/evaluate` 以及面試歷程 API（`/api/interview/history*`）皆已強制於後端驗證 Firebase ID token（需設定 `FIREBASE_PROJECT_ID`）；未來新增私人 API 時亦須各自加入驗證。
+`token` 參數可傳入 `src/features/auth/auth.ts` 取得的 Firebase ID token，請求工具會加入 Bearer header。目前 Speech Token API、F1 `POST /api/explore/analyze`、F2 職缺分析 API（`jobs/match`、`jobs/analyze-jd`）、F3 `POST /api/interview/evaluate`、面試歷程 API（`/api/interview/history*`）以及探索／收藏歷程 API（`/api/history/explorations*`、`/api/history/favorites`）皆已強制於後端驗證 Firebase ID token（需設定 `FIREBASE_PROJECT_ID`）；未來新增私人 API 時亦須各自加入驗證。
 
 API 未設定時會拋出 `NOT_CONFIGURED`，不回傳假成功。`T` 是呼叫端型別，正式串接時仍需驗證回應內容。
 
-根目錄 `src/` 內的 `services/` 都是前端程式。Azure AI 呼叫、Firebase ID token 的後端驗證、限流與個人面試資料（Azure Table + 私有 Blob Storage）存取由 `backend/` 負責。
+根目錄 `src/` 內的 `services/` 都是前端程式。Azure AI 呼叫、Firebase ID token 的後端驗證、限流與個人歷程資料（Azure Table Storage：`ExplorationHistory`、`FavoriteJobs`、`InterviewHistory`＋私有 Blob Storage：`interview-audio`）存取由 `backend/` 負責。
 
 ## 開發與協作指南
 
@@ -445,30 +447,30 @@ API 未設定時會拋出 `NOT_CONFIGURED`，不回傳假成功。`T` 是呼叫�
 | 頁面                        | 路由             | 檔案目錄                                              | 負責人   |
 | --------------------------- | ---------------- | ----------------------------------------------------- | -------- |
 | 初始骨架／首頁              | `/`            | `src/app/`、`src/shared/`、`src/features/home/` | Ariel    |
-| F1 探索問答、報告及履歷素材 | `/explore/*`   | `src/features/explore/`                             | 組員     |
-| F2 可解釋職缺媒合           | `/jobs/*`      | `src/features/jobs/`                                | 組員     |
+| F1 探索問答、報告及履歷素材 | `/explore/*`   | `src/features/explore/`                             | 張宜靜   |
+| F2 可解釋職缺媒合           | `/jobs/*`      | `src/features/jobs/`                                | 張宜靜   |
 | F3 限時錄音模擬面試         | `/interview/*` | `src/features/interview/`                           | Ariel    |
 | H1 我的歷程                 | `/history`     | `src/features/history/`                             | 共同整合 |
 | Firebase Google 登入        | 共用導覽入口     | `src/features/auth/`                                | Ariel    |
 
 ### 開發需求對照表
 
-| 開發需求                 | 修改位置                                                                        |
-| ------------------------ | ------------------------------------------------------------------------------- |
-| 實作各功能頁與專用互動   | `src/features/` 對應功能目錄，依上表分工。                                    |
-| 新增頁面網址或子路由     | `src/app/App.tsx`。                                                           |
-| 調整全站版型、導覽項目   | `src/app/Layout.tsx`、`src/app/navigation.ts`。                             |
-| 新增跨功能共用元件       | `src/shared/`。                                                               |
-| 調整全站與響應式樣式     | `src/styles.css`。                                                            |
-| 新增跨功能共用資料型別   | `src/types/domain.ts`，先確認欄位契約。                                       |
-| 調整 API 設定與請求處理  | `src/config/app-config.ts`、`src/services/api.ts`。                         |
-| 新增後端 HTTP API       | `backend/src/azure-functions/`，並在 `backend/src/index.ts` 匯入。         |
-| 實作後端面試業務邏輯    | `backend/src/features/interview/`。                                       |
-| 更新面試題庫與評估規範  | `backend/src/data/interview-bank.json`、`docs/interview-evaluation-rules.md`。 |
-| 新增後端環境變數        | 範本加空白欄位，本機值放 `backend/local.settings.json`。                  |
-| 調整網站標題、描述或圖示 | `index.html`、`public/favicon.svg`。                                        |
-| 新增前端環境變數         | 更新 `.env.example` 與本機 `.env`，再於使用處讀取。                         |
-| 新增套件或調整開發工具   | `package.json`、`vite.config.ts`、`tsconfig*.json`；套件版本由 npm 維護。 |
+| 開發需求                 | 修改位置                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| 實作各功能頁與專用互動   | `src/features/` 對應功能目錄，依上表分工。                                       |
+| 新增頁面網址或子路由     | `src/app/App.tsx`。                                                              |
+| 調整全站版型、導覽項目   | `src/app/Layout.tsx`、`src/app/navigation.ts`。                                |
+| 新增跨功能共用元件       | `src/shared/`。                                                                  |
+| 調整全站與響應式樣式     | `src/styles.css`。                                                               |
+| 新增跨功能共用資料型別   | `src/types/domain.ts`，先確認欄位契約。                                          |
+| 調整 API 設定與請求處理  | `src/config/app-config.ts`、`src/services/api.ts`。                            |
+| 新增後端 HTTP API        | `backend/src/azure-functions/`，並在 `backend/src/index.ts` 匯入。             |
+| 實作後端面試業務邏輯     | `backend/src/features/interview/`。                                              |
+| 更新面試題庫與評估規範   | `backend/src/data/interview-bank.json`、`docs/interview-evaluation-rules.md`。 |
+| 新增後端環境變數         | 範本加空白欄位，本機值放 `backend/local.settings.json`。                         |
+| 調整網站標題、描述或圖示 | `index.html`、`public/favicon.svg`。                                           |
+| 新增前端環境變數         | 更新 `.env.example` 與本機 `.env`，再於使用處讀取。                            |
+| 新增套件或調整開發工具   | `package.json`、`vite.config.ts`、`tsconfig*.json`；套件版本由 npm 維護。    |
 
 ### 新增功能範例
 
@@ -486,19 +488,18 @@ F1、F2 各自預留子路由。組員可在自己的功能目錄新增 `compone
 
 ### 共用檔案與分支協作規則
 
-- 共同維護一個 GitHub repository，先合入骨架，再由 Ariel 與組員各自建立功能分支。
+- 共同維護一個 GitHub repository，先合入骨架，再各自建立功能分支。
 - 各功能優先在自己的目錄開發；共用版型、樣式、路由與型別變更透過 PR 協調。
 - 新增共用型別或修改欄位前，先共同確認資料契約。
 - 提交前後端原始碼與各自的 lockfile；前後端 `node_modules/`、`dist/`、前端本機環境設定與 `backend/local.settings.json` 已由 `.gitignore` 排除。
 - 視覺使用 CSS 與 lucide 圖示；Google Fonts 無網路時會回退系統字型。
 
-## 後續串接順序
+## 後續上線與待驗收項目
 
-1. 依快速開始的測試步驟驗證瀏覽器端 API 呼叫，並實測 Google 登入、取消、重整後狀態恢復與登出；目前 Provider 已接入狀態監聽。
-2. 確認 F1、F2、F3 的共用 schema、UID、題型與版本欄位，依題庫與評估規範建立後端 API。
-3. 組員在 explore / jobs 實作 F1、F2；Ariel 在 interview 實作抽題、錄音、逐字稿校正與回饋。
-4. 後端先驗證 Firebase ID token，再接上私人資料與 Azure OpenAI / Speech。AI 回傳結果需要後端驗證，秘密留在後端。
-5. 接 Firestore / Storage，驗證兩帳號資料隔離、刪除與登出清除私人快取。
+1. 於 GitHub Repository Variables 填入正式 `VITE_API_BASE_URL` 與 `VITE_FIREBASE_*`，並於 Azure Portal 填入後端機密變數（`FIREBASE_PROJECT_ID`、`AZURE_OPENAI_*`、`AZURE_SPEECH_*`、`HISTORY_STORAGE_CONNECTION_STRING` / `AzureWebJobsStorage`）。
+2. 於 Firebase Console Authorized domains 加入 Azure Static Web Apps 公開網域，實測兩組 Google 帳號跨裝置資料隔離、刪除與登出清除快取。
+3. 於真實瀏覽器環境完成麥克風權限、連續語音辨識（60／120 秒）與私有錄音 30 天 Lifecycle Management 規則驗證。
+4. 視後續需求為 F1／F2 補上獨立限流（比照 F3）及外部職缺合法來源 Adapter。
 
 ## Azure Static Web Apps 部署
 

@@ -1,5 +1,32 @@
 # 專案驗證紀錄
 
+## 2026-12-03｜全站歷程雲端化（Azure Table + Blob）、UID 隔離與跨裝置畫像補讀
+
+本次完成 H1「我的歷程」三個分頁全面雲端化（Azure Table Storage：`ExplorationHistory`、`FavoriteJobs`、`InterviewHistory`＋私有 Blob Storage：`interview-audio`），並修正多項前端與帳號隔離邊界：
+
+- **探索紀錄與收藏職缺雲端化**：新增 `backend/src/features/history/storage.ts` 與 `api.ts`（`GET/POST/DELETE /api/history/explorations`、`/api/history/favorites`），強制驗證 Firebase ID token、依 `PartitionKey = uid` 隔離、收藏 `RowKey` 採 `sha256(jobId)` 避開特殊字元且去重；前端以 `src/features/history/services/historyApi.ts` 串接並共用單帳號收藏快取，未設 `VITE_API_BASE_URL` 時自動退回本機 `localStorage`。
+- **F1 暫存 UID 隔離與 Firebase 延遲載入**：移除 `exploreStorage.ts` 頂層靜態 `import { auth }`，消除未設 Firebase 時啟動白畫面；暫存鍵拆分為 `ncu_intern_explore_state_v2_uid_<uid>` 與 `ncu_intern_explore_state_v2_guest` 並清理舊共用鍵。Vite 建置將 `auth` 重新拆為獨立 chunk（`dist/assets/auth-*.js`），零警告通過。
+- **F2 登入授權恢復、請求中止與跨裝置補讀**：`JobsPage.tsx` 已登入卻遇 `AUTH_REQUIRED` 時改提供「先登出再重新登入」（呼叫 `requestSignOut`）；`api.ts`、`jobsApi.ts`、`JobsPage.tsx` 補上 `AbortController` 避免 `React.StrictMode` 重複送出兩次 `POST /api/jobs/match`；本機無該帳號探索報告時（如換裝置登入），批次媒合與外部 JD 健檢共用 `resolveLatestProfile()` 自動補讀雲端最新一筆探索報告。
+
+### 已執行之全量自動驗證（2026-12-03，共 127 項全部通過）
+
+| 指令 | 通過數 | 驗證範圍 |
+| --- | --- | --- |
+| `npm run build` | 通過 | 前端 TypeScript 檢查與 Vite 正式建置（零警告、`auth` 獨立 chunk）。 |
+| `npm run test:jobs` | 9 / 9 | F2 西元／民國年日期解析、台北時區截止判定與陳舊檢查。 |
+| `npm run test:media` | 23 / 23 | F3 錄音、60／120 秒倒數、Speech 連續辨識、語速量測與逐字稿編輯。 |
+| `npm run test:feedback` | 11 / 11 | F3 回饋面板來源標示、版本隔離、原句核對與 N/A／0 分辨。 |
+| `npm run test:evaluation` | 6 / 6 | F3 確認稿評估請求、重複提交防護與過期回應隔離。 |
+| `npm --prefix backend run test:history` | 3 / 3 | H1 探索紀錄與收藏職缺 API 401 授權、Zod 驗證、UID 隔離、特殊字元 `jobId` 去重與刪除。 |
+| `npm --prefix backend run test:explore` | 9 / 9 | F1 探索分析 API 授權、格式驗證與 Structured Output 整理。 |
+| `npm --prefix backend run test:jobs` | 8 / 8 | F2 批次媒合與自訂 JD 健檢 API 授權、驗證與降冪排序。 |
+| `npm --prefix backend run test:speech` | 11 / 11 | Speech Token 換發、Firebase 驗證、Table 限流與 ETag 競爭。 |
+| `npm --prefix backend run test:bank` | 47 / 47 | 面試題庫 120 題、6 題型、4 規準結構與發布狀態驗證。 |
+
+> **待人工／雲端驗收項目**：上述自動測試均使用模擬服務；正式雲端環境變數填入、Firebase Authorized domains 加入 SWA 公開網域、真實瀏覽器麥克風多句辨識、兩組真實 Google 帳號跨裝置隔離與 Azure Storage 30 天 Lifecycle Management 規則仍需於部署後實機驗收。
+
+---
+
 ## 2026-12-02｜連續辨識只保留第一句的修正
 
 本次實機回報：錄音可正常回放，但同步逐字稿只保留第一句。檢查已安裝的 Speech SDK，`SpeechServiceRecognizer` 以 `requestId` 填入 `resultId`，同一次連續辨識的多個 `speech.phrase` 可能共用此值。原本僅以 `resultId` 去重，會將後續句子誤認為重送。
