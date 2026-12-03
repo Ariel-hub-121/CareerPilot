@@ -97,7 +97,7 @@ function api(options = {}) {
     } },
     './speechRateLimit.js': { ...limiter, checkSpeechRateLimit: async uid => {
       events.push('limit')
-      assert.equal(uid, 'verified-user')
+      assert.equal(uid, options.expectedUid ?? 'verified-user')
       if (options.limitError) throw options.limitError(limiter)
     } },
   }, { process: { env } })
@@ -117,8 +117,13 @@ test('registers POST /speech/token and authenticates before limiting and issuing
   assert.deepEqual(service.events, ['authenticate', 'limit', 'issue'])
 })
 
-test('missing, malformed, expired or invalid authentication never consumes quota or issues tokens', async () => {
-  for (const header of [undefined, 'Basic credentials', 'Bearer one two', 'Bearer ' + 'x'.repeat(8193)]) {
+test('guest requests without Authorization are rate-limited and issued; malformed or invalid auth returns 401 without consuming quota', async () => {
+  const guestService = api({ expectedUid: 'guest:anonymous' })
+  const guestRes = await guestService.request(undefined)
+  assert.equal(guestRes.status, 200)
+  assert.deepEqual(guestService.events, ['limit', 'issue'])
+
+  for (const header of ['Basic credentials', 'Bearer one two', 'Bearer ' + 'x'.repeat(8193)]) {
     const service = api()
     assert.equal((await service.request(header)).status, 401)
     assert.deepEqual(service.events, [])

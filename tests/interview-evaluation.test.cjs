@@ -42,10 +42,12 @@ test('analysis API sends only confirmed text and correlation IDs with Firebase a
   assert.equal(body.confirmed_text, c.answer.confirmed_text, 'confirmed whitespace must be preserved')
 })
 
-test('unsigned, blank and oversized answers never send analysis requests', async () => {
+test('signed-out guests can submit confirmed answers without token while blank and oversized answers are rejected', async () => {
   const c = context(), signedOut = api({ signedOut: true })
-  await assert.rejects(() => signedOut.evaluateInterviewAnswer(c.answer, c.question, c.rubric), /請先登入/)
-  assert.equal(signedOut.requests.length, 0)
+  const feedback = await signedOut.evaluateInterviewAnswer(c.answer, c.question, c.rubric)
+  assert.equal(feedback.source, 'live_ai')
+  assert.equal(signedOut.requests.length, 1)
+  assert.equal(signedOut.requests[0][2], undefined)
   for (const confirmed_text of [' ', 'a'.repeat(10001)]) {
     const service = api()
     await assert.rejects(() => service.evaluateInterviewAnswer({ ...c.answer, confirmed_text }, c.question, c.rubric), /10,000/)

@@ -43,43 +43,18 @@ function hasFirebaseWebConfig(): boolean {
   ].every((value) => typeof value === 'string' && value.trim().length > 0)
 }
 
-async function resolveIdToken(explicitToken?: string): Promise<string> {
+async function resolveOptionalIdToken(
+  explicitToken?: string,
+): Promise<string | undefined> {
   if (explicitToken?.trim()) return explicitToken.trim()
-
-  if (!hasFirebaseWebConfig()) {
-    throw new ApiError(
-      {
-        code: 'AUTH_REQUIRED',
-        message: '登入服務尚未設定，請先完成 Firebase 設定並登入後再進行 AI 職缺分析。',
-        retryable: false,
-      },
-      401,
-    )
-  }
-
-  const { auth, getIdToken } = await import('../../auth/auth')
-  if (!auth.currentUser) {
-    throw new ApiError(
-      {
-        code: 'AUTH_REQUIRED',
-        message: '請先完成 Google 登入，再進行 AI 職缺媒合與健檢。',
-        retryable: false,
-      },
-      401,
-    )
-  }
+  if (!hasFirebaseWebConfig()) return undefined
 
   try {
+    const { auth, getIdToken } = await import('../../auth/auth')
+    if (!auth.currentUser) return undefined
     return await getIdToken()
   } catch {
-    throw new ApiError(
-      {
-        code: 'AUTH_REQUIRED',
-        message: '無法取得登入憑證，請重新登入後再試。',
-        retryable: false,
-      },
-      401,
-    )
+    return undefined
   }
 }
 
@@ -188,7 +163,7 @@ export async function matchCuratedJobs(
     })
   }
 
-  const idToken = await resolveIdToken(token)
+  const idToken = await resolveOptionalIdToken(token)
   signal?.throwIfAborted()
 
   // 配合團隊約定：VITE_API_BASE_URL 已包含 /api（例如 http://localhost:7071/api）
@@ -262,7 +237,7 @@ export async function analyzeCustomJd(
     })
   }
 
-  const idToken = await resolveIdToken(token)
+  const idToken = await resolveOptionalIdToken(token)
   signal?.throwIfAborted()
 
   // 配合團隊約定：VITE_API_BASE_URL 已包含 /api（例如 http://localhost:7071/api）

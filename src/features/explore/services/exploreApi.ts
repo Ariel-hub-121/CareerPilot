@@ -50,51 +50,26 @@ function hasFirebaseWebConfig(): boolean {
   ].every((value) => typeof value === 'string' && value.trim().length > 0)
 }
 
-async function resolveIdToken(explicitToken?: string): Promise<string> {
+async function resolveOptionalIdToken(
+  explicitToken?: string,
+): Promise<string | undefined> {
   if (explicitToken?.trim()) return explicitToken.trim()
-
-  if (!hasFirebaseWebConfig()) {
-    throw new ApiError(
-      {
-        code: 'AUTH_REQUIRED',
-        message: '登入服務尚未設定，請先完成 Firebase 設定並登入後再進行 AI 分析。',
-        retryable: false,
-      },
-      401,
-    )
-  }
-
-  const { auth, getIdToken } = await import('../../auth/auth')
-  if (!auth.currentUser) {
-    throw new ApiError(
-      {
-        code: 'AUTH_REQUIRED',
-        message: '請先完成 Google 登入，再進行 AI 個人亮點分析。',
-        retryable: false,
-      },
-      401,
-    )
-  }
+  if (!hasFirebaseWebConfig()) return undefined
 
   try {
+    const { auth, getIdToken } = await import('../../auth/auth')
+    if (!auth.currentUser) return undefined
     return await getIdToken()
   } catch {
-    throw new ApiError(
-      {
-        code: 'AUTH_REQUIRED',
-        message: '無法取得登入憑證，請重新登入後再試。',
-        retryable: false,
-      },
-      401,
-    )
+    return undefined
   }
 }
 
 /**
  * 呼叫後端 Azure Functions（backend/）分析作答。
  * - API 未設定且為示範模式：回傳 analysisMode 為 'prewritten_demo' 的示範結果
- * - API 已設定：先取得 Firebase ID token，再以 Bearer Token 呼叫 POST explore/analyze
- * - 其他情況（未登入、連線失敗、後端錯誤、回傳格式不正確）：丟出 ApiError，由畫面顯示錯誤與重試
+ * - API 已設定：已登入時帶上 Firebase ID token，未登入則以訪客身分直接呼叫 POST explore/analyze
+ * - 其他情況（連線失敗、後端錯誤、回傳格式不正確）：丟出 ApiError，由畫面顯示錯誤與重試
  */
 export async function analyzeExploreAnswers(
   questions: Question[],
@@ -112,7 +87,7 @@ export async function analyzeExploreAnswers(
     })
   }
 
-  const idToken = await resolveIdToken(token)
+  const idToken = await resolveOptionalIdToken(token)
   const payload = buildExplorePayload(questions, answers)
 
   // 配合團隊約定：VITE_API_BASE_URL 已包含 /api（例如 http://localhost:7071/api）

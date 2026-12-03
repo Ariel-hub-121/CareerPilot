@@ -11,8 +11,16 @@ function failure(status: number, code: string, message: string, retryable = fals
   }
 }
 
+function guestRateLimitKey(request: HttpRequest): string {
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  const clientIp = forwarded || request.headers.get('x-client-ip')?.trim() || 'anonymous'
+  return `guest:${clientIp}`
+}
+
 async function authenticate(request: HttpRequest): Promise<string | null> {
-  const header = request.headers.get('authorization') ?? ''
+  const header = (request.headers.get('authorization') ?? '').trim()
+  // 未帶 Authorization 時允許免登入訪客使用，改以來源 IP 做限流鍵（仍受個人與全站配額保護）。
+  if (!header) return guestRateLimitKey(request)
   const match = /^Bearer ([^\s]+)$/i.exec(header)
   if (!match || match[1].length > 8192) return null
   const projectId = process.env.FIREBASE_PROJECT_ID?.trim()

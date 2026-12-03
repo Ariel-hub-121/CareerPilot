@@ -204,15 +204,21 @@ test('stopping twice shares the same SDK operation and aborting a pending start 
   assert.equal(pending.recognizers[0].closes, 1)
 })
 
-test('signed-out users and failed token requests never start recognition or clone the microphone', async () => {
-  for (const options of [{ signedOut: true }, { tokenError: new Error('Token service unavailable') }]) {
-    const service = speechService(options), source = microphone()
-    await assert.rejects(() => service.startSpeechRecognition(source, new AbortController().signal, {
-      onPartial() {}, onFinal() {}, onFailure() {},
-    }))
-    assert.equal(source.copies.length, 0)
-    assert.equal(service.recognizers.length, 0)
-  }
+test('signed-out guests can start recognition without token while failed token requests never clone the microphone', async () => {
+  const guest = speechService({ signedOut: true }), guestSource = microphone()
+  const session = await guest.startSpeechRecognition(guestSource, new AbortController().signal, {
+    onPartial() {}, onFinal() {}, onFailure() {},
+  })
+  assert.equal(guestSource.copies.length, 1)
+  assert.equal(guest.recognizers.length, 1)
+  session.dispose()
+
+  const failed = speechService({ tokenError: new Error('Token service unavailable') }), failedSource = microphone()
+  await assert.rejects(() => failed.startSpeechRecognition(failedSource, new AbortController().signal, {
+    onPartial() {}, onFinal() {}, onFailure() {},
+  }))
+  assert.equal(failedSource.copies.length, 0)
+  assert.equal(failed.recognizers.length, 0)
 })
 
 function nodes(tree) {

@@ -555,7 +555,7 @@ export function InterviewPage() {
             同步產生逐字稿（Azure Speech）
           </label>
           <p className="small muted">
-            {speechEnabled ? '開始錄音後會將語音傳送至 Azure Speech，需要先登入。' : '目前只在瀏覽器錄音，不會呼叫 AI 服務或上傳音檔。'}
+            {speechEnabled ? '開始錄音後會將語音傳送至 Azure Speech 轉為逐字稿（免登入即可使用，受使用頻率限制）。' : '目前只在瀏覽器錄音，不會呼叫 AI 服務或上傳音檔。'}
           </p>
           <AudioRecorder recorder={recorder} secondsLeft={countdown.secondsLeft}
             disabled={!result || isDrawing || speech.isBusy} onStart={startRecording} />
@@ -652,7 +652,7 @@ export function InterviewPage() {
               {evaluation.loading ? 'AI 分析中…' : editor.feedback?.status === 'valid' ? '已取得 AI 回饋' : '取得 AI 回饋'}
             </button>
           </div>
-          <p className="small muted">確認逐字稿後，按「取得 AI 回饋」送出本次文字至模型分析；需要登入，不會傳送錄音檔。</p>
+          <p className="small muted">確認逐字稿後，按「取得 AI 回饋」送出本次文字至模型分析（免登入即可使用，不會傳送錄音檔）。</p>
 
           <button
             type="button"

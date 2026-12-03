@@ -44,7 +44,9 @@ function failure(
 export async function authenticateJobsRequest(
   request: HttpRequest,
 ): Promise<string | null> {
-  const header = request.headers.get('authorization') ?? ''
+  const header = (request.headers.get('authorization') ?? '').trim()
+  // 未帶 Authorization 時允許免登入訪客使用職缺媒合與 JD 健檢；有帶標頭時仍須通過驗證。
+  if (!header) return 'guest'
   const match = /^Bearer ([^\s]+)$/i.exec(header)
   if (!match || match[1].length > 8192) return null
 
